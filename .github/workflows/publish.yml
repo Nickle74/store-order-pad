@@ -1,0 +1,40 @@
+# Rebuilds the app's data from the Excel file in data/ and publishes the site.
+# Runs whenever anything on main changes, including a new upload to data/.
+name: Publish order pad
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install openpyxl
+      - name: Build data.json from the newest Excel file in data/
+        run: |
+          mkdir -p _site
+          file="$(ls -t data/*.xlsx | head -n 1)"
+          echo "Using $file"
+          python build_data.py "$file" _site/data.json
+          cp index.html _site/
+          printf 'User-agent: *\nDisallow: /\n' > _site/robots.txt
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Store order pad</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="claude:search" content="A phone and tablet order pad for a liquor store buyer. Pick a store, search or filter the items that store carries, set case and bottle quantities with steppers, then review the order grouped by distributor division and copy or email each division's lines to its sales rep. Shows bottle cost, retail, case sales against last year and warehouse stock for each item.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a warehouse pick ticket. One scrolling column of item rows,
+   condensed caps for item names, a fixed order strip at the bottom. */
+:root {
+  --paper: #f1f3ef;
+  --surface: #ffffff;
+  --ink: #15201c;
+  --muted: #5a6762;
+  --line: #d6dbd5;
+  --accent: #0d5a49;
+  --accent-ink: #ffffff;
+  --flag: #b86a10;
+  --flag-soft: #fbf0df;
+  --up: #17734a;
+  --down: #b03a28;
+  --display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --body: "Barlow", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0f1513;
+    --surface: #18211e;
+    --ink: #e7eeea;
+    --muted: #93a39d;
+    --line: #2b3733;
+    --accent: #44b497;
+    --accent-ink: #05211a;
+    --flag: #e3a550;
+    --flag-soft: #2c2415;
+    --up: #5cc590;
+    --down: #ef8a76;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0f1513;
+  --surface: #18211e;
+  --ink: #e7eeea;
+  --muted: #93a39d;
+  --line: #2b3733;
+  --accent: #44b497;
+  --accent-ink: #05211a;
+  --flag: #e3a550;
+  --flag-soft: #2c2415;
+  --up: #5cc590;
+  --down: #ef8a76;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--flag); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+#app { height: 100%; display: flex; flex-direction: column; max-width: 900px; margin: 0 auto; }
+
+/* ---------- header ---------- */
+.top { background: var(--accent); color: var(--accent-ink); padding: 10px 16px; display: flex; gap: 12px; align-items: center; }
+.store-btn {
+  flex: 1; min-width: 0; text-align: left; background: transparent; border: 1.5px solid color-mix(in srgb, var(--accent-ink) 45%, transparent);
+  color: inherit; border-radius: 6px; padding: 7px 12px; display: flex; align-items: center; gap: 10px;
+}
+.store-btn .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.store-btn .lbl { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
+.store-btn .name { font-family: var(--display); font-weight: 700; font-size: 22px; line-height: 1.05; text-transform: uppercase; overflow-wrap: anywhere; }
+.store-btn .addr { font-size: 13px; opacity: .9; }
+.store-btn .chev { font-size: 13px; font-weight: 600; white-space: nowrap; border-left: 1px solid color-mix(in srgb, var(--accent-ink) 35%, transparent); padding-left: 10px; }
+
+/* ---------- toolbar ---------- */
+.tools { padding: 10px 16px 8px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--line); background: var(--paper); }
+.search { width: 100%; height: 46px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--surface); }
+.search::placeholder { color: var(--muted); }
+.chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; height: 36px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 18px; background: var(--surface);
+  font-family: var(--display); font-weight: 600; font-size: 16px; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap;
+}
+.chip small { font-family: var(--body); font-weight: 500; font-size: 12px; color: var(--muted); margin-left: 4px; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.chip[aria-pressed="true"] small { color: inherit; opacity: .75; }
+.chip.order[aria-pressed="true"] { background: var(--flag); border-color: var(--flag); color: #fff; }
+.selects { display: flex; gap: 8px; align-items: center; }
+.selects select { flex: 1; min-width: 0; height: 40px; padding: 0 8px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--surface); }
+.count { font-size: 13px; color: var(--muted); white-space: nowrap; }
+
+/* ---------- list ---------- */
+.scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.list { display: flex; flex-direction: column; }
+.row {
+  display: grid; grid-template-columns: 1fr; gap: 8px; padding: 12px 16px 12px 12px;
+  border-bottom: 1px solid var(--line); border-left: 4px solid transparent; background: var(--surface);
+}
+.row.has { border-left-color: var(--flag); background: var(--flag-soft); }
+.row h3 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 21px; line-height: 1.1; letter-spacing: .01em; overflow-wrap: anywhere; }
+.row .meta { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+.row .meta b { color: var(--ink); font-weight: 600; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 13.5px; }
+.facts span { color: var(--muted); }
+.trend { font-weight: 600; }
+.trend.up { color: var(--up); }
+.trend.down { color: var(--down); }
+.qty { display: flex; gap: 12px; flex-wrap: wrap; }
+.step { display: flex; align-items: center; gap: 6px; }
+.step label { font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .06em; width: 28px; }
+.step .box { display: flex; border: 1.5px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.step button { width: 42px; height: 42px; border: 0; background: transparent; font-size: 22px; font-weight: 500; line-height: 1; }
+.step button:active { background: var(--line); }
+.step input {
+  width: 48px; height: 42px; border: 0; border-left: 1.5px solid var(--line); border-right: 1.5px solid var(--line);
+  background: transparent; text-align: center; font-weight: 600; font-size: 17px; -moz-appearance: textfield; border-radius: 0;
+}
+.step input::-webkit-outer-spin-button, .step input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.step.on .box { border-color: var(--flag); }
+.step.on input { color: var(--flag); }
+.empty, .more { padding: 28px 16px; text-align: center; color: var(--muted); }
+@media (min-width: 700px) {
+  .row { grid-template-columns: 1fr auto; align-items: center; }
+  .qty { flex-direction: column; gap: 6px; }
+}
+
+/* ---------- order strip ---------- */
+.bar { display: flex; gap: 12px; align-items: center; padding: 10px 16px; background: var(--surface); border-top: 2px solid var(--ink); }
+.bar .sum { flex: 1; min-width: 0; }
+.bar .big { font-family: var(--display); font-weight: 700; font-size: 22px; line-height: 1.1; text-transform: uppercase; }
+.bar .sub { font-size: 13px; color: var(--muted); }
+.btn {
+  min-height: 46px; padding: 0 18px; border-radius: 6px; border: 1.5px solid var(--accent); background: var(--accent); color: var(--accent-ink);
+  font-family: var(--display); font-weight: 700; font-size: 19px; letter-spacing: .04em; text-transform: uppercase;
+  display: inline-flex; align-items: center; justify-content: center; text-decoration: none; text-align: center;
+}
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn.warn { border-color: var(--down); color: var(--down); background: transparent; }
+.btn:disabled { opacity: .45; cursor: default; }
+
+/* ---------- review ---------- */
+.review { padding: 14px 16px 32px; display: flex; flex-direction: column; gap: 16px; }
+.review h1 { margin: 0; font-family: var(--display); font-weight: 700; font-size: 30px; text-transform: uppercase; line-height: 1; }
+.review .lede { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.headrow { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: 13px; font-weight: 600; }
+.field textarea { min-height: 64px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--surface); resize: vertical; }
+.ticket { background: var(--surface); border: 1.5px solid var(--line); border-top: 5px solid var(--accent); border-radius: 6px; }
+.ticket header { padding: 12px 14px; border-bottom: 1px dashed var(--line); }
+.ticket h2 { margin: 0; font-family: var(--display); font-weight: 700; font-size: 24px; text-transform: uppercase; line-height: 1.05; }
+.ticket .rep { margin: 3px 0 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.ticket .rep.missing { color: var(--down); }
+.ticket h3 { margin: 0; padding: 10px 14px 4px; font-family: var(--display); font-weight: 600; font-size: 18px; text-transform: uppercase; }
+.ticket h3 small { display: block; font-family: var(--body); font-weight: 400; font-size: 13px; color: var(--muted); text-transform: none; }
+.lines { margin: 0; padding: 0 14px 8px; list-style: none; }
+.lines li { display: flex; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); }
+.lines .q { flex: none; width: 92px; font-family: var(--display); font-weight: 700; font-size: 19px; color: var(--flag); }
+.lines .d { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.lines .d small { display: block; color: var(--muted); font-size: 13px; }
+.lines .x { flex: none; width: 36px; height: 36px; border: 1.5px solid var(--line); border-radius: 6px; background: transparent; font-size: 18px; line-height: 1; align-self: center; }
+.ticket footer { padding: 12px 14px; border-top: 1px dashed var(--line); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.ticket footer .tot { flex: 1 1 100%; font-size: 14px; color: var(--muted); }
+.hint { flex: 1 1 100%; margin: 0; font-size: 13px; color: var(--muted); }
+.fallback { flex: 1 1 100%; width: 100%; min-height: 140px; padding: 10px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--paper); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+
+/* ---------- store picker ---------- */
+.sheet { position: fixed; inset: 0; z-index: 10; background: var(--paper); display: flex; flex-direction: column; }
+.sheet .inner { max-width: 900px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.sheet .hd { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--line); }
+.sheet .hd .r { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.sheet h1 { margin: 0; font-family: var(--display); font-weight: 700; font-size: 28px; text-transform: uppercase; }
+.stores { flex: 1; min-height: 0; overflow-y: auto; }
+.stores button {
+  width: 100%; text-align: left; padding: 12px 16px; border: 0; border-bottom: 1px solid var(--line); background: var(--surface);
+  display: flex; gap: 12px; align-items: center;
+}
+.stores button[aria-current="true"] { border-left: 5px solid var(--accent); padding-left: 11px; }
+.stores .t { flex: 1; min-width: 0; }
+.stores .n { font-family: var(--display); font-weight: 600; font-size: 20px; line-height: 1.1; text-transform: uppercase; overflow-wrap: anywhere; }
+.stores .a { font-size: 14px; color: var(--muted); }
+.badge { flex: none; background: var(--flag); color: #fff; border-radius: 12px; padding: 3px 10px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.status { padding: 40px 16px; text-align: center; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .row { transition: background-color .15s; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="status" id="status">Loading the item list…</div>
+
+  <!-- Browse view -->
+  <header class="top" id="top" hidden>
+    <button class="store-btn" id="storeBtn" type="button" aria-haspopup="dialog">
+      <span class="txt">
+        <span class="lbl">Ordering for</span>
+        <span class="name" id="storeName"></span>
+        <span class="addr" id="storeAddr"></span>
+      </span>
+      <span class="chev">Change store</span>
+    </button>
+  </header>
+
+  <section class="tools" id="tools" hidden>
+    <input class="search" id="search" type="search" placeholder="Search item, brand, supplier or item number" autocomplete="off" enterkeyhint="search" aria-label="Search items">
+    <div class="chips" id="chips" role="group" aria-label="Filter by type"></div>
+    <div class="selects">
+      <select id="division" aria-label="Division"></select>
+      <select id="sort" aria-label="Sort">
+        <option value="top">Top sellers first</option>
+        <option value="az">A to Z</option>
+        <option value="down">Biggest drop vs last year</option>
+        <option value="up">Biggest gain vs last year</option>
+      </select>
+      <span class="count" id="count"></span>
+    </div>
+  </section>
+
+  <main class="scroll" id="scroll" hidden>
+    <div class="list" id="list"></div>
+    <div class="more" id="more" hidden>Loading more…</div>
+    <section class="review" id="review" hidden></section>
+  </main>
+
+  <footer class="bar" id="bar" hidden>
+    <div class="sum">
+      <div class="big" id="barBig"></div>
+      <div class="sub" id="barSub"></div>
+    </div>
+    <button class="btn" id="reviewBtn" type="button">Review order</button>
+  </footer>
+</div>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <div class="inner">
+    <div class="hd">
+      <div class="r">
+        <h1 id="sheetTitle">Choose a store</h1>
+        <button class="btn ghost" id="sheetClose" type="button">Close</button>
+      </div>
+      <input class="search" id="storeSearch" type="search" placeholder="Search by name, street or customer number" autocomplete="off" aria-label="Search stores">
+    </div>
+    <div class="stores" id="stores"></div>
+  </div>
+</div>
+
+<script>
+// Reps come from the Contacts tab of the workbook (Division, Name, Email, Cell), via data.json.
+let REPS = {};
+
+const SAVE_KEY = "orderpad.v1";
+const PAGE = 40;
+
+// data.json column positions
+const I = { nbr: 0, desc: 1, size: 2, bpc: 3, brand: 4, cls: 5, sub: 6, cat: 7, supplier: 8, div: 9, onHand: 10, onOrder: 11 };
+const L = { item: 0, cost: 1, retail: 2, cases: 3, ly: 4 };
+const S = { name: 0, addr: 1, nbr: 2, day: 3 };
+
+let DATA = null;
+// state.cart[storeNbr][itemNbr] = { c: cases, b: bottles }
+const state = { store: null, cart: {}, notes: "" };
+const view = { mode: "browse", q: "", cls: "", div: "", sort: "top", rows: [], shown: 0, storeRows: [] };
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = n => "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money0 = n => "$" + Math.round(n).toLocaleString("en-US");
+const num = n => Number(n).toLocaleString("en-US", { maximumFractionDigits: 1 });
+const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+
+/* ---------- saving ---------- */
+function save() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable: order lives in memory */ }
+}
+function loadSaved() {
+  try { return JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); } catch (e) { return null; }
+}
+
+/* ---------- cart helpers ---------- */
+function getQty(storeNbr, itemNbr) {
+  return (state.cart[storeNbr] && state.cart[storeNbr][itemNbr]) || { c: 0, b: 0 };
+}
+function setQty(storeNbr, itemNbr, kind, value) {
+  let v = Math.floor(Number(value));
+  if (!isFinite(v) || v < 0) v = 0;
+  if (v > 999) v = 999;
+  const store = state.cart[storeNbr] || (state.cart[storeNbr] = {});
+  const q = store[itemNbr] || (store[itemNbr] = { c: 0, b: 0 });
+  q[kind] = v;
+  if (!q.c && !q.b) delete store[itemNbr];
+  if (!Object.keys(store).length) delete state.cart[storeNbr];
+  save();
+  return v;
+}
+function storeLineCount(storeNbr) {
+  return state.cart[storeNbr] ? Object.keys(state.cart[storeNbr]).length : 0;
+}
+
+// Every ordered line across all stores, joined to its item and that store's pricing.
+function orderLines() {
+  const out = [];
+  DATA.stores.forEach((st, si) => {
+    const cart = state.cart[st[S.nbr]];
+    if (!cart) return;
+    const byItem = new Map(DATA.lines[si].map(l => [DATA.items[l[L.item]][I.nbr], l]));
+    for (const itemNbr of Object.keys(cart)) {
+      const line = byItem.get(Number(itemNbr));
+      if (!line) continue; // item no longer on this store's list
+      const item = DATA.items[line[L.item]];
+      const q = cart[itemNbr];
+      out.push({ store: st, item, q, cost: (q.c * item[I.bpc] + q.b) * line[L.cost], division: DATA.divisions[item[I.div]] });
+    }
+  });
+  return out;
+}
+
+/* ---------- browse ---------- */
+function selectStore(storeNbr) {
+  const si = Math.max(0, DATA.stores.findIndex(s => s[S.nbr] === storeNbr));
+  const st = DATA.stores[si];
+  state.store = st[S.nbr];
+  save();
+  $("storeName").textContent = st[S.name];
+  $("storeAddr").textContent = st[S.addr] + " · Cust # " + st[S.nbr];
+  view.storeRows = DATA.lines[si].map(l => {
+    const it = DATA.items[l[L.item]];
+    return {
+      it, cost: l[L.cost], retail: l[L.retail], cases: l[L.cases], ly: l[L.ly], diff: l[L.cases] - l[L.ly],
+      hay: [it[I.desc], it[I.brand], it[I.supplier], it[I.sub], it[I.cls], it[I.size], it[I.nbr]].join(" ").toLowerCase()
+    };
+  });
+  view.cls = ""; view.div = "";
+  buildFilters();
+  applyFilters();
+}
+
+function buildFilters() {
+  const counts = new Map();
+  const divs = new Set();
+  for (const r of view.storeRows) {
+    counts.set(r.it[I.cls], (counts.get(r.it[I.cls]) || 0) + 1);
+    divs.add(r.it[I.div]);
+  }
+  const inOrder = storeLineCount(state.store);
+  const chips = [
+    `<button class="chip" type="button" data-cls="" aria-pressed="${view.cls === ""}">All <small>${view.storeRows.length}</small></button>`,
+    `<button class="chip order" type="button" data-cls="__order" aria-pressed="${view.cls === "__order"}">In this order <small id="inOrderN">${inOrder}</small></button>`
+  ];
+  [...counts.entries()].sort((a, b) => b[1] - a[1]).forEach(([c, n]) => {
+    chips.push(`<button class="chip" type="button" data-cls="${esc(c)}" aria-pressed="${view.cls === c}">${esc(c)} <small>${n}</small></button>`);
+  });
+  $("chips").innerHTML = chips.join("");
+  $("division").innerHTML = `<option value="">All divisions</option>` +
+    [...divs].sort((a, b) => DATA.divisions[a].localeCompare(DATA.divisions[b]))
+      .map(d => `<option value="${d}">${esc(DATA.divisions[d])}</option>`).join("");
+  $("division").value = view.div;
+}
+
+function applyFilters() {
+  const tokens = view.q.toLowerCase().split(/\s+/).filter(Boolean);
+  const cart = state.cart[state.store] || {};
+  let rows = view.storeRows.filter(r => {
+    if (view.cls === "__order") { if (!cart[r.it[I.nbr]]) return false; }
+    else if (view.cls && r.it[I.cls] !== view.cls) return false;
+    if (view.div !== "" && r.it[I.div] !== Number(view.div)) return false;
+    return tokens.every(t => r.hay.includes(t));
+  });
+  const byName = (a, b) => a.it[I.desc].localeCompare(b.it[I.desc]) || a.it[I.nbr] - b.it[I.nbr];
+  if (view.sort === "top") rows.sort((a, b) => b.cases - a.cases || byName(a, b));
+  else if (view.sort === "az") rows.sort(byName);
+  else if (view.sort === "down") rows.sort((a, b) => a.diff - b.diff || byName(a, b));
+  else rows.sort((a, b) => b.diff - a.diff || byName(a, b));
+  view.rows = rows;
+  view.shown = 0;
+  $("list").innerHTML = rows.length ? "" : `<div class="empty">No items match. Clear the search or pick a different filter.</div>`;
+  $("count").textContent = plural(rows.length, "item");
+  $("scroll").scrollTop = 0;
+  showMore();
+}
+
+function stepper(kind, label, value, itemNbr) {
+  const id = `q-${kind}-${itemNbr}`;
+  return `<div class="step${value ? " on" : ""}">
+    <label for="${id}">${label}</label>
+    <div class="box">
+      <button type="button" data-step="-1" data-kind="${kind}" aria-label="One fewer ${label === "CS" ? "case" : "bottle"}">&minus;</button>
+      <input id="${id}" type="number" inputmode="numeric" min="0" max="999" data-kind="${kind}" value="${value || ""}" placeholder="0">
+      <button type="button" data-step="1" data-kind="${kind}" aria-label="One more ${label === "CS" ? "case" : "bottle"}">+</button>
+    </div>
+  </div>`;
+}
+
+function rowHtml(r) {
+  const it = r.it, q = getQty(state.store, it[I.nbr]);
+  let trend;
+  if (!r.ly && r.cases) trend = `<b class="trend up">&#9650; new vs LY</b>`;
+  else if (r.diff > 0) trend = `<b class="trend up">&#9650; +${num(r.diff)}</b>`;
+  else if (r.diff < 0) trend = `<b class="trend down">&#9660; &minus;${num(-r.diff)}</b>`;
+  else trend = `<span>even</span>`;
+  const stock = it[I.onHand] == null ? `<span>Warehouse stock not listed</span>`
+    : `<span>Warehouse</span> ${num(it[I.onHand])} on hand${it[I.onOrder] ? `, ${num(it[I.onOrder])} on order` : ""}`;
+  return `<article class="row${q.c || q.b ? " has" : ""}" data-item="${it[I.nbr]}">
+    <div>
+      <h3>${esc(it[I.desc])}</h3>
+      <p class="meta"><b>${esc(it[I.size])}</b> · ${it[I.bpc]}/cs · #${it[I.nbr]} · ${esc(DATA.divisions[it[I.div]])}</p>
+      <ul class="facts">
+        <li>${money(r.cost)} <span>btl</span> · ${money(r.cost * it[I.bpc])} <span>cs</span></li>
+        <li><span>Retail</span> ${money(r.retail)}</li>
+        <li><span>Cases</span> ${num(r.cases)} <span>vs</span> ${num(r.ly)} <span>LY</span> ${trend}</li>
+        <li>${stock}</li>
+      </ul>
+    </div>
+    <div class="qty">${stepper("c", "CS", q.c, it[I.nbr])}${stepper("b", "BTL", q.b, it[I.nbr])}</div>
+  </article>`;
+}
+
+function showMore() {
+  if (view.shown >= view.rows.length) { $("more").hidden = true; return; }
+  const next = view.rows.slice(view.shown, view.shown + PAGE);
+  $("list").insertAdjacentHTML("beforeend", next.map(rowHtml).join(""));
+  view.shown += next.length;
+  $("more").hidden = view.mode !== "browse" || view.shown >= view.rows.length;
+}
+
+function updateRow(rowEl) {
+  const itemNbr = rowEl.dataset.item, q = getQty(state.store, itemNbr);
+  rowEl.classList.toggle("has", !!(q.c || q.b));
+  rowEl.querySelectorAll("input").forEach(inp => {
+    const v = q[inp.dataset.kind];
+    if (document.activeElement !== inp) inp.value = v || "";
+    inp.closest(".step").classList.toggle("on", !!v);
+  });
+}
+
+function updateBar() {
+  const lines = orderLines();
+  const cases = lines.reduce((n, l) => n + l.q.c, 0), btls = lines.reduce((n, l) => n + l.q.b, 0);
+  const stores = new Set(lines.map(l => l.store[S.nbr])).size;
+  const total = lines.reduce((n, l) => n + l.cost, 0);
+  if (!lines.length) {
+    $("barBig").textContent = "No items yet";
+    $("barSub").textContent = "Tap + on an item to start the order";
+  } else {
+    $("barBig").textContent = [cases ? cases + " cs" : "", btls ? btls + " btl" : ""].filter(Boolean).join(" + ");
+    $("barSub").textContent = `${plural(lines.length, "line")} · ${plural(stores, "store")} · about ${money0(total)}`;
+  }
+  $("reviewBtn").disabled = !lines.length;
+  const n = $("inOrderN");
+  if (n) n.textContent = storeLineCount(state.store);
+}
+
+/* ---------- review ---------- */
+function orderDate() {
+  return new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+}
+function qtyText(q) {
+  return [q.c ? q.c + " CS" : "", q.b ? q.b + " BTL" : ""].filter(Boolean).join(" + ");
+}
+function groupByDivision() {
+  const groups = new Map();
+  for (const l of orderLines()) {
+    if (!groups.has(l.division)) groups.set(l.division, new Map());
+    const stores = groups.get(l.division);
+    if (!stores.has(l.store[S.nbr])) stores.set(l.store[S.nbr], { store: l.store, lines: [] });
+    stores.get(l.store[S.nbr]).lines.push(l);
+  }
+  for (const stores of groups.values())
+    for (const s of stores.values()) s.lines.sort((a, b) => a.item[I.desc].localeCompare(b.item[I.desc]));
+  return new Map([...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])));
+}
+// Plain text a rep can key from: one block per store, one item per line.
+function orderText(division, stores) {
+  const rep = REPS[division] || {};
+  const out = [`ORDER: ${division} division`, `Date: ${orderDate()}`];
+  if (rep.name) out.push(`Rep: ${rep.name}`);
+  for (const s of stores.values()) {
+    out.push("", `${s.store[S.name]} (Cust # ${s.store[S.nbr]})`, s.store[S.addr]);
+    for (const l of s.lines)
+      out.push(`  ${qtyText(l.q)}  |  #${l.item[I.nbr]}  ${l.item[I.desc]}  ${l.item[I.size]}  (${l.item[I.bpc]}/cs)`);
+  }
+  if (state.notes.trim()) out.push("", "Notes: " + state.notes.trim());
+  return out.join("\n");
+}
+
+function renderReview() {
+  const groups = groupByDivision();
+  const all = orderLines();
+  const total = all.reduce((n, l) => n + l.cost, 0);
+  let html = `<div class="headrow">
+      <div>
+        <h1>Review order</h1>
+        <p class="lede">${orderDate()} · ${plural(all.length, "line")} · about ${money0(total)} at listed bottle cost</p>
+      </div>
+      <button class="btn ghost" type="button" data-act="back">Add more items</button>
+    </div>
+    <div class="field">
+      <label for="notes">Notes for the reps (optional)</label>
+      <textarea id="notes" placeholder="Delivery instructions, substitutions, deal references">${esc(state.notes)}</textarea>
+    </div>`;
+  if (!groups.size) html += `<div class="empty">The order is empty. Go back and add items.</div>`;
+  for (const [division, stores] of groups) {
+    const rep = REPS[division] || {};
+    const who = rep.name || division + " rep";
+    let cs = 0, bt = 0, cost = 0, body = "";
+    for (const s of stores.values()) {
+      body += `<h3>${esc(s.store[S.name])}<small>${esc(s.store[S.addr])} · Cust # ${s.store[S.nbr]}</small></h3><ul class="lines">`;
+      for (const l of s.lines) {
+        cs += l.q.c; bt += l.q.b; cost += l.cost;
+        body += `<li><span class="q">${qtyText(l.q)}</span>
+          <span class="d">${esc(l.item[I.desc])}<small>${esc(l.item[I.size])} · ${l.item[I.bpc]}/cs · #${l.item[I.nbr]}</small></span>
+          <button class="x" type="button" data-act="remove" data-store="${l.store[S.nbr]}" data-item="${l.item[I.nbr]}" aria-label="Remove ${esc(l.item[I.desc])}">&times;</button></li>`;
+      }
+      body += `</ul>`;
+    }
+    const text = orderText(division, stores);
+    const mail = rep.email
+      ? `mailto:${encodeURIComponent(rep.email)}?subject=${encodeURIComponent(`Order: ${division} · ${orderDate()}`)}&body=${encodeURIComponent(text)}`
+      : "";
+    const cell = (rep.cell || "").replace(/[^0-9+]/g, "");
+    const sms = cell ? `sms:${cell}?&body=${encodeURIComponent(text)}` : "";
+    html += `<article class="ticket" data-division="${esc(division)}">
+      <header>
+        <h2>${esc(division)}</h2>
+        ${rep.email || rep.cell
+          ? `<p class="rep">Goes to ${esc(rep.name || "rep")} · ${esc([rep.email, rep.cell].filter(Boolean).join(" · "))}</p>`
+          : `<p class="rep missing">No rep contact on the Contacts tab for this division yet</p>`}
+      </header>
+      ${body}
+      <footer>
+        <div class="tot">${[cs ? cs + " cs" : "", bt ? bt + " btl" : ""].filter(Boolean).join(" + ")} · ${plural(stores.size, "store")} · about ${money0(cost)}</div>
+        <button class="btn" type="button" data-act="copy">Copy order for ${esc(who)}</button>
+        ${mail ? `<a class="btn ghost" href="${esc(mail)}">Open email to ${esc(rep.name || "rep")}</a>` : ""}
+        ${sms ? `<a class="btn ghost" href="${esc(sms)}">Open text to ${esc(rep.name || "rep")}</a>` : ""}
+        ${mail && mail.length > 1900 ? `<p class="hint">This order is long. Some mail apps cut long pre-filled emails, so check the draft or use Copy and paste it in.</p>` : ""}
+      </footer>
+    </article>`;
+  }
+  if (groups.size) html += `<div><button class="btn warn" type="button" data-act="clear">Clear the whole order</button></div>`;
+  $("review").innerHTML = html;
+}
+
+function setMode(mode) {
+  view.mode = mode;
+  const browsing = mode === "browse";
+  $("tools").hidden = !browsing;
+  $("list").hidden = !browsing;
+  $("bar").hidden = !browsing;
+  $("review").hidden = browsing;
+  $("more").hidden = !browsing || view.shown >= view.rows.length;
+  $("scroll").scrollTop = 0;
+  if (browsing) { buildFilters(); applyFilters(); updateBar(); }
+  else renderReview();
+}
+
+/* ---------- store picker ---------- */
+function renderStores() {
+  const tokens = $("storeSearch").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const html = DATA.stores.map((s, i) => ({ s, i }))
+    .filter(({ s }) => tokens.every(t => (s[S.name] + " " + s[S.addr] + " " + s[S.nbr]).toLowerCase().includes(t)))
+    .map(({ s, i }) => {
+      const n = storeLineCount(s[S.nbr]);
+      return `<button type="button" data-store="${s[S.nbr]}" aria-current="${s[S.nbr] === state.store}">
+        <span class="t"><span class="n">${esc(s[S.name])}</span><br><span class="a">${esc(s[S.addr])} · Cust # ${s[S.nbr]} · ${DATA.lines[i].length} items</span></span>
+        ${n ? `<span class="badge">${plural(n, "line")}</span>` : ""}
+      </button>`;
+    }).join("");
+  $("stores").innerHTML = html || `<div class="empty">No store matches that search.</div>`;
+}
+function openSheet() { $("storeSearch").value = ""; renderStores(); $("sheet").hidden = false; }
+function closeSheet() { $("sheet").hidden = true; $("storeBtn").focus(); }
+
+/* ---------- events ---------- */
+function wire() {
+  $("storeBtn").addEventListener("click", openSheet);
+  $("sheetClose").addEventListener("click", closeSheet);
+  $("storeSearch").addEventListener("input", renderStores);
+  $("stores").addEventListener("click", e => {
+    const b = e.target.closest("button[data-store]");
+    if (!b) return;
+    $("sheet").hidden = true;
+    $("search").value = ""; view.q = "";
+    selectStore(Number(b.dataset.store));
+    setMode("browse");
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("sheet").hidden) closeSheet(); });
+
+  let t;
+  $("search").addEventListener("input", e => {
+    clearTimeout(t);
+    t = setTimeout(() => { view.q = e.target.value; applyFilters(); }, 120);
+  });
+  $("chips").addEventListener("click", e => {
+    const b = e.target.closest(".chip");
+    if (!b) return;
+    view.cls = b.dataset.cls;
+    $("chips").querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", String(c === b)));
+    applyFilters();
+  });
+  $("division").addEventListener("change", e => { view.div = e.target.value; applyFilters(); });
+  $("sort").addEventListener("change", e => { view.sort = e.target.value; applyFilters(); });
+
+  $("list").addEventListener("click", e => {
+    const b = e.target.closest("button[data-step]");
+    if (!b) return;
+    const row = b.closest(".row"), kind = b.dataset.kind;
+    const cur = getQty(state.store, row.dataset.item)[kind];
+    setQty(state.store, row.dataset.item, kind, cur + Number(b.dataset.step));
+    updateRow(row); updateBar();
+  });
+  $("list").addEventListener("input", e => {
+    if (!e.target.matches("input[data-kind]")) return;
+    const row = e.target.closest(".row");
+    setQty(state.store, row.dataset.item, e.target.dataset.kind, e.target.value);
+    updateRow(row); updateBar();
+  });
+  $("list").addEventListener("focusout", e => {
+    if (e.target.matches("input[data-kind]")) updateRow(e.target.closest(".row"));
+  });
+  $("list").addEventListener("focusin", e => { if (e.target.matches("input[data-kind]")) e.target.select(); });
+
+  new IntersectionObserver(es => { if (es[0].isIntersecting && view.mode === "browse") showMore(); },
+    { root: $("scroll"), rootMargin: "600px" }).observe($("more"));
+
+  $("reviewBtn").addEventListener("click", () => setMode("review"));
+
+  let clearArmed = false;
+  $("review").addEventListener("input", e => {
+    if (e.target.id === "notes") { state.notes = e.target.value; save(); }
+  });
+  $("review").addEventListener("click", async e => {
+    const b = e.target.closest("[data-act]");
+    if (!b) return;
+    const act = b.dataset.act;
+    if (act === "back") setMode("browse");
+    else if (act === "remove") {
+      setQty(Number(b.dataset.store), b.dataset.item, "c", 0);
+      setQty(Number(b.dataset.store), b.dataset.item, "b", 0);
+      renderReview();
+    } else if (act === "clear") {
+      if (!clearArmed) {
+        clearArmed = true; b.textContent = "Tap again to clear every store's lines";
+        setTimeout(() => { clearArmed = false; if (b.isConnected) b.textContent = "Clear the whole order"; }, 4000);
+      } else { clearArmed = false; state.cart = {}; state.notes = ""; save(); setMode("browse"); }
+    } else if (act === "copy") {
+      const ticket = b.closest(".ticket"), division = ticket.dataset.division;
+      const text = orderText(division, groupByDivision().get(division));
+      const label = b.textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+        b.textContent = "Copied. Paste into a text or email";
+        setTimeout(() => { if (b.isConnected) b.textContent = label; }, 2500);
+      } catch (err) {
+        // Clipboard refused: show the text so it can be selected by hand.
+        let ta = ticket.querySelector(".fallback");
+        if (!ta) {
+          ta = document.createElement("textarea");
+          ta.className = "fallback"; ta.readOnly = true; ta.setAttribute("aria-label", "Order text to copy");
+          ticket.querySelector("footer").appendChild(ta);
+        }
+        ta.value = text; ta.focus(); ta.select();
+      }
+    }
+  });
+
+  // Markdown export of the page hands over the whole filtered list, not just the rows drawn so far.
+  addEventListener("claude:export", e => e.detail.setRows("#list", view.rows.map(r => {
+    const q = getQty(state.store, r.it[I.nbr]);
+    return {
+      "Item #": String(r.it[I.nbr]), "Item": r.it[I.desc], "Size": r.it[I.size], "Pack": String(r.it[I.bpc]),
+      "Division": DATA.divisions[r.it[I.div]], "Btl cost": money(r.cost), "Retail": money(r.retail),
+      "Cases": String(r.cases), "Cases LY": String(r.ly), "Order CS": String(q.c), "Order BTL": String(q.b)
+    };
+  })));
+}
+
+/* ---------- boot ---------- */
+async function start(hot) {
+  try {
+    const res = await fetch("data.json");
+    if (!res.ok) throw new Error(res.status);
+    DATA = await res.json();
+    REPS = DATA.reps || {};
+  } catch (err) {
+    $("status").textContent = "The item list did not load. Check the connection and reload the page.";
+    return;
+  }
+  const saved = (hot && hot.cart) ? hot : loadSaved();
+  if (saved && saved.cart) { state.cart = saved.cart; state.notes = saved.notes || ""; state.store = saved.store; }
+  window.claude?.hot?.snapshot?.(() => state);
+  $("status").hidden = true;
+  ["top", "scroll"].forEach(id => $(id).hidden = false);
+  wire();
+  selectStore(state.store ?? DATA.stores[0][S.nbr]);
+  setMode("browse");
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
