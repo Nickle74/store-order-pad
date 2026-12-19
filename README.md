@@ -2,7 +2,7 @@
 
 A phone and tablet order form for the store buyer. It is published with GitHub Pages.
 
-## Update the items, sales or rep contacts
+## Update the items and sales
 
 1. Open the `data` folder on github.com.
 2. Choose **Add file > Upload files** and upload the new Excel export **with the name `order-sheet.xlsx`**, so it replaces the old one.
@@ -11,7 +11,6 @@ A phone and tablet order form for the store buyer. It is published with GitHub P
 The Excel file needs these tabs:
 
 - **Order Pad**: the item rows, with the header on row 2 and the same columns as today.
-- **Contacts**: `Division`, `Name`, `Email`, `Cell`. One row per division.
 - **LastRun** (optional): the date of the data.
 
 ## Files
@@ -20,4 +19,4 @@ The Excel file needs these tabs:
 - `build_data.py`: turns the Excel file into the `data.json` the app reads.
 - `.github/workflows/publish.yml`: runs the build and publishes the site on every change.
 
-Everything in this repository and on the site is public, including costs and rep contact details.
+Everything in this repository and on the site is public, including costs and anything else in the Excel file.

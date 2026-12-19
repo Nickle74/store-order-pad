@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Store order pad</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="claude:search" content="A phone and tablet order pad for a liquor store buyer. Pick a store, search or filter the items that store carries, set case and bottle quantities with steppers, then review the order grouped by distributor division and copy or email each division's lines to its sales rep. Shows bottle cost, retail, case sales against last year and warehouse stock for each item.">
+<meta name="claude:search" content="A phone and tablet order pad for a liquor store buyer. Pick a store, search or filter the items that store carries, set case and bottle quantities with steppers, add anything that is not on the form, then review the order by store and email, text or copy it. Shows bottle cost, retail, case sales against last year and warehouse stock for each item.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -181,6 +181,17 @@ button { cursor: pointer; }
 .hint { flex: 1 1 100%; margin: 0; font-size: 13px; color: var(--muted); }
 .fallback { flex: 1 1 100%; width: 100%; min-height: 140px; padding: 10px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--paper); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
 
+/* ---------- add an item ---------- */
+.addrow { padding: 16px; display: flex; justify-content: center; }
+.endrow { display: flex; gap: 10px; flex-wrap: wrap; }
+.addform { padding: 18px 16px; gap: 14px; overflow-y: auto; }
+.addform .lede { margin: 0; color: var(--muted); font-size: 14px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.err { margin: 0; color: var(--down); font-weight: 600; font-size: 14px; }
+.typed { color: var(--flag); font-weight: 600; }
+.typedqty { font-family: var(--display); font-weight: 700; font-size: 20px; color: var(--flag); align-self: center; }
+.btn.small { min-height: 40px; font-size: 16px; padding: 0 12px; }
+
 /* ---------- store picker ---------- */
 .sheet { position: fixed; inset: 0; z-index: 10; background: var(--paper); display: flex; flex-direction: column; }
 .sheet .inner { max-width: 900px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; min-height: 0; flex: 1; }
@@ -237,6 +248,7 @@ button { cursor: pointer; }
   <main class="scroll" id="scroll" hidden>
     <div class="list" id="list"></div>
     <div class="more" id="more" hidden>Loading more…</div>
+    <div class="addrow" id="addRow"><button class="btn ghost" id="addBtn" type="button">Can't find it? Add an item</button></div>
     <section class="review" id="review" hidden></section>
   </main>
 
@@ -262,10 +274,37 @@ button { cursor: pointer; }
   </div>
 </div>
 
-<script>
-// Reps come from the Contacts tab of the workbook (Division, Name, Email, Cell), via data.json.
-let REPS = {};
+<div class="sheet" id="addSheet" role="dialog" aria-modal="true" aria-labelledby="addTitle" hidden>
+  <form class="inner addform" id="addForm" novalidate>
+    <h1 id="addTitle">Add an item</h1>
+    <p class="lede">For an item you can't find on the form. It goes on the order for <b id="addStore"></b>.</p>
+    <div class="field">
+      <label for="addDesc">Item name</label>
+      <input class="search" id="addDesc" type="text" autocomplete="off" placeholder="Brand and product, as on the bottle">
+    </div>
+    <div class="field">
+      <label for="addSize">Size (optional)</label>
+      <input class="search" id="addSize" type="text" autocomplete="off" placeholder="750ML, 1.75L, 12-pack">
+    </div>
+    <div class="pair">
+      <div class="field">
+        <label for="addCases">Cases</label>
+        <input class="search" id="addCases" type="number" inputmode="numeric" min="0" max="999" placeholder="0">
+      </div>
+      <div class="field">
+        <label for="addBtls">Bottles</label>
+        <input class="search" id="addBtls" type="number" inputmode="numeric" min="0" max="999" placeholder="0">
+      </div>
+    </div>
+    <p class="err" id="addErr" role="alert" hidden></p>
+    <div class="pair">
+      <button class="btn ghost" id="addCancel" type="button">Cancel</button>
+      <button class="btn" type="submit">Add to order</button>
+    </div>
+  </form>
+</div>
 
+<script>
 const SAVE_KEY = "orderpad.v1";
 const PAGE = 40;
 
@@ -276,7 +315,8 @@ const S = { name: 0, addr: 1, nbr: 2, day: 3 };
 
 let DATA = null;
 // state.cart[storeNbr][itemNbr] = { c: cases, b: bottles }
-const state = { store: null, cart: {}, notes: "" };
+// state.custom[storeNbr] = [{ id, desc, size, c, b }] for items the buyer typed in because they are not on the form
+const state = { store: null, cart: {}, custom: {}, notes: "" };
 const view = { mode: "browse", q: "", cls: "", div: "", sort: "top", rows: [], shown: 0, storeRows: [] };
 
 const $ = id => document.getElementById(id);
@@ -311,13 +351,15 @@ function setQty(storeNbr, itemNbr, kind, value) {
   return v;
 }
 function storeLineCount(storeNbr) {
-  return state.cart[storeNbr] ? Object.keys(state.cart[storeNbr]).length : 0;
+  return (state.cart[storeNbr] ? Object.keys(state.cart[storeNbr]).length : 0) + (state.custom[storeNbr] || []).length;
 }
 
 // Every ordered line across all stores, joined to its item and that store's pricing.
 function orderLines() {
   const out = [];
   DATA.stores.forEach((st, si) => {
+    for (const x of state.custom[st[S.nbr]] || [])
+      out.push({ store: st, custom: x, q: { c: x.c, b: x.b }, cost: 0 });
     const cart = state.cart[st[S.nbr]];
     if (!cart) return;
     const byItem = new Map(DATA.lines[si].map(l => [DATA.items[l[L.item]][I.nbr], l]));
@@ -390,7 +432,9 @@ function applyFilters() {
   else rows.sort((a, b) => b.diff - a.diff || byName(a, b));
   view.rows = rows;
   view.shown = 0;
-  $("list").innerHTML = rows.length ? "" : `<div class="empty">No items match. Clear the search or pick a different filter.</div>`;
+  const typed = view.cls === "__order" ? (state.custom[state.store] || []) : [];
+  $("list").innerHTML = typed.map(customRowHtml).join("") +
+    (rows.length || typed.length ? "" : `<div class="empty">No items match. Clear the search, pick a different filter, or add the item yourself below.</div>`);
   $("count").textContent = plural(rows.length, "item");
   $("scroll").scrollTop = 0;
   showMore();
@@ -429,6 +473,17 @@ function rowHtml(r) {
       </ul>
     </div>
     <div class="qty">${stepper("c", "CS", q.c, it[I.nbr])}${stepper("b", "BTL", q.b, it[I.nbr])}</div>
+  </article>`;
+}
+
+function customRowHtml(x) {
+  return `<article class="row has">
+    <div>
+      <h3>${esc(x.desc)}</h3>
+      <p class="meta"><b>${esc(x.size || "Size not given")}</b> · Added by you, not on the form</p>
+    </div>
+    <div class="qty"><span class="typedqty">${qtyText(x)}</span>
+      <button class="btn ghost small" type="button" data-remove-custom="${esc(x.id)}">Remove</button></div>
   </article>`;
 }
 
@@ -474,86 +529,81 @@ function orderDate() {
 function qtyText(q) {
   return [q.c ? q.c + " CS" : "", q.b ? q.b + " BTL" : ""].filter(Boolean).join(" + ");
 }
-function groupByDivision() {
-  const groups = new Map();
+function groupByStore() {
+  const stores = new Map();
   for (const l of orderLines()) {
-    if (!groups.has(l.division)) groups.set(l.division, new Map());
-    const stores = groups.get(l.division);
     if (!stores.has(l.store[S.nbr])) stores.set(l.store[S.nbr], { store: l.store, lines: [] });
     stores.get(l.store[S.nbr]).lines.push(l);
   }
-  for (const stores of groups.values())
-    for (const s of stores.values()) s.lines.sort((a, b) => a.item[I.desc].localeCompare(b.item[I.desc]));
-  return new Map([...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])));
+  const name = l => l.custom ? l.custom.desc : l.item[I.desc];
+  // Listed items first, typed-in items last, each alphabetical.
+  for (const s of stores.values()) s.lines.sort((a, b) => (!!a.custom - !!b.custom) || name(a).localeCompare(name(b)));
+  return stores;
 }
 // Plain text a rep can key from: one block per store, one item per line.
-function orderText(division, stores) {
-  const rep = REPS[division] || {};
-  const out = [`ORDER: ${division} division`, `Date: ${orderDate()}`];
-  if (rep.name) out.push(`Rep: ${rep.name}`);
-  for (const s of stores.values()) {
+function orderText() {
+  const out = ["ORDER", `Date: ${orderDate()}`];
+  for (const s of groupByStore().values()) {
     out.push("", `${s.store[S.name]} (Cust # ${s.store[S.nbr]})`, s.store[S.addr]);
     for (const l of s.lines)
-      out.push(`  ${qtyText(l.q)}  |  #${l.item[I.nbr]}  ${l.item[I.desc]}  ${l.item[I.size]}  (${l.item[I.bpc]}/cs)`);
+      out.push(l.custom
+        ? `  ${qtyText(l.q)}  |  NOT ON FORM: ${l.custom.desc}${l.custom.size ? "  " + l.custom.size : ""}`
+        : `  ${qtyText(l.q)}  |  #${l.item[I.nbr]}  ${l.item[I.desc]}  ${l.item[I.size]}  (${l.item[I.bpc]}/cs)`);
   }
   if (state.notes.trim()) out.push("", "Notes: " + state.notes.trim());
   return out.join("\n");
 }
 
 function renderReview() {
-  const groups = groupByDivision();
+  const stores = groupByStore();
   const all = orderLines();
   const total = all.reduce((n, l) => n + l.cost, 0);
+  const typed = all.filter(l => l.custom).length;
+  const cs = all.reduce((n, l) => n + l.q.c, 0), bt = all.reduce((n, l) => n + l.q.b, 0);
   let html = `<div class="headrow">
       <div>
         <h1>Review order</h1>
-        <p class="lede">${orderDate()} · ${plural(all.length, "line")} · about ${money0(total)} at listed bottle cost</p>
+        <p class="lede">${orderDate()} · ${plural(all.length, "line")} · about ${money0(total)} at listed bottle cost${typed ? `, not counting ${plural(typed, "typed-in item")}` : ""}</p>
       </div>
       <button class="btn ghost" type="button" data-act="back">Add more items</button>
     </div>
     <div class="field">
-      <label for="notes">Notes for the reps (optional)</label>
+      <label for="notes">Notes (optional)</label>
       <textarea id="notes" placeholder="Delivery instructions, substitutions, deal references">${esc(state.notes)}</textarea>
     </div>`;
-  if (!groups.size) html += `<div class="empty">The order is empty. Go back and add items.</div>`;
-  for (const [division, stores] of groups) {
-    const rep = REPS[division] || {};
-    const who = rep.name || division + " rep";
-    let cs = 0, bt = 0, cost = 0, body = "";
+  if (!stores.size) html += `<div class="empty">The order is empty. Go back and add items.</div>`;
+  else {
+    let body = "";
     for (const s of stores.values()) {
       body += `<h3>${esc(s.store[S.name])}<small>${esc(s.store[S.addr])} · Cust # ${s.store[S.nbr]}</small></h3><ul class="lines">`;
       for (const l of s.lines) {
-        cs += l.q.c; bt += l.q.b; cost += l.cost;
+        const title = l.custom ? l.custom.desc : l.item[I.desc];
+        const detail = l.custom
+          ? `<b class="typed">Not on the form</b>${l.custom.size ? " · " + esc(l.custom.size) : ""}`
+          : `${esc(l.item[I.size])} · ${l.item[I.bpc]}/cs · #${l.item[I.nbr]}`;
+        const target = l.custom ? `data-custom="${esc(l.custom.id)}"` : `data-item="${l.item[I.nbr]}"`;
         body += `<li><span class="q">${qtyText(l.q)}</span>
-          <span class="d">${esc(l.item[I.desc])}<small>${esc(l.item[I.size])} · ${l.item[I.bpc]}/cs · #${l.item[I.nbr]}</small></span>
-          <button class="x" type="button" data-act="remove" data-store="${l.store[S.nbr]}" data-item="${l.item[I.nbr]}" aria-label="Remove ${esc(l.item[I.desc])}">&times;</button></li>`;
+          <span class="d">${esc(title)}<small>${detail}</small></span>
+          <button class="x" type="button" data-act="remove" data-store="${l.store[S.nbr]}" ${target} aria-label="Remove ${esc(title)}">&times;</button></li>`;
       }
       body += `</ul>`;
     }
-    const text = orderText(division, stores);
-    const mail = rep.email
-      ? `mailto:${encodeURIComponent(rep.email)}?subject=${encodeURIComponent(`Order: ${division} · ${orderDate()}`)}&body=${encodeURIComponent(text)}`
-      : "";
-    const cell = (rep.cell || "").replace(/[^0-9+]/g, "");
-    const sms = cell ? `sms:${cell}?&body=${encodeURIComponent(text)}` : "";
-    html += `<article class="ticket" data-division="${esc(division)}">
-      <header>
-        <h2>${esc(division)}</h2>
-        ${rep.email || rep.cell
-          ? `<p class="rep">Goes to ${esc(rep.name || "rep")} · ${esc([rep.email, rep.cell].filter(Boolean).join(" · "))}</p>`
-          : `<p class="rep missing">No rep contact on the Contacts tab for this division yet</p>`}
-      </header>
+    const text = orderText();
+    const subject = encodeURIComponent(`Order · ${orderDate()}`), bodyEnc = encodeURIComponent(text);
+    const mail = `mailto:?subject=${subject}&body=${bodyEnc}`;
+    html += `<article class="ticket">
       ${body}
       <footer>
-        <div class="tot">${[cs ? cs + " cs" : "", bt ? bt + " btl" : ""].filter(Boolean).join(" + ")} · ${plural(stores.size, "store")} · about ${money0(cost)}</div>
-        <button class="btn" type="button" data-act="copy">Copy order for ${esc(who)}</button>
-        ${mail ? `<a class="btn ghost" href="${esc(mail)}">Open email to ${esc(rep.name || "rep")}</a>` : ""}
-        ${sms ? `<a class="btn ghost" href="${esc(sms)}">Open text to ${esc(rep.name || "rep")}</a>` : ""}
-        ${mail && mail.length > 1900 ? `<p class="hint">This order is long. Some mail apps cut long pre-filled emails, so check the draft or use Copy and paste it in.</p>` : ""}
+        <div class="tot">${[cs ? cs + " cs" : "", bt ? bt + " btl" : ""].filter(Boolean).join(" + ")} · ${plural(stores.size, "store")} · about ${money0(total)}</div>
+        <a class="btn" href="${esc(mail)}">Email order</a>
+        <a class="btn" href="${esc(`sms:?&body=${bodyEnc}`)}">Text order</a>
+        <button class="btn ghost" type="button" data-act="copy">Copy order</button>
+        <p class="hint">Email and Text open a draft with the order already filled in. Add who it goes to, then send.${mail.length > 1900 ? " This order is long and some apps cut long drafts, so check it or use Copy and paste it in." : ""}</p>
       </footer>
     </article>`;
   }
-  if (groups.size) html += `<div><button class="btn warn" type="button" data-act="clear">Clear the whole order</button></div>`;
+  html += `<div class="endrow"><button class="btn ghost" type="button" data-act="add">Add an item that is not on the form</button>
+    ${stores.size ? `<button class="btn warn" type="button" data-act="clear">Clear the whole order</button>` : ""}</div>`;
   $("review").innerHTML = html;
 }
 
@@ -565,6 +615,7 @@ function setMode(mode) {
   $("bar").hidden = !browsing;
   $("review").hidden = browsing;
   $("more").hidden = !browsing || view.shown >= view.rows.length;
+  $("addRow").hidden = !browsing;
   $("scroll").scrollTop = 0;
   if (browsing) { buildFilters(); applyFilters(); updateBar(); }
   else renderReview();
@@ -587,6 +638,43 @@ function renderStores() {
 function openSheet() { $("storeSearch").value = ""; renderStores(); $("sheet").hidden = false; }
 function closeSheet() { $("sheet").hidden = true; $("storeBtn").focus(); }
 
+/* ---------- add an item that is not on the form ---------- */
+function removeCustom(storeNbr, id) {
+  const list = (state.custom[storeNbr] || []).filter(x => x.id !== id);
+  if (list.length) state.custom[storeNbr] = list; else delete state.custom[storeNbr];
+  save();
+}
+function openAdd() {
+  const st = DATA.stores.find(s => s[S.nbr] === state.store);
+  $("addStore").textContent = `${st[S.name]} · ${st[S.addr]}`;
+  $("addDesc").value = view.mode === "browse" ? $("search").value.trim() : "";
+  $("addSize").value = ""; $("addCases").value = ""; $("addBtls").value = "";
+  $("addErr").hidden = true;
+  $("addSheet").hidden = false;
+  $("addDesc").focus();
+}
+function closeAdd() { $("addSheet").hidden = true; }
+function submitAdd(e) {
+  e.preventDefault();
+  const clamp = v => Math.min(999, Math.max(0, Math.floor(Number(v)) || 0));
+  const desc = $("addDesc").value.trim(), c = clamp($("addCases").value), b = clamp($("addBtls").value);
+  if (!desc || (!c && !b)) {
+    $("addErr").textContent = !desc ? "Type the item name so the rep knows what to look for." : "Enter how many cases or bottles you want.";
+    $("addErr").hidden = false;
+    return;
+  }
+  (state.custom[state.store] || (state.custom[state.store] = []))
+    .push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), desc, size: $("addSize").value.trim(), c, b });
+  save();
+  closeAdd();
+  if (view.mode === "review") renderReview();
+  else {
+    // Show the buyer where the typed-in item went.
+    view.cls = "__order"; view.q = ""; $("search").value = "";
+    buildFilters(); applyFilters(); updateBar();
+  }
+}
+
 /* ---------- events ---------- */
 function wire() {
   $("storeBtn").addEventListener("click", openSheet);
@@ -600,7 +688,8 @@ function wire() {
     selectStore(Number(b.dataset.store));
     setMode("browse");
   });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("sheet").hidden) closeSheet(); });
+  document.addEventListener("keydown", e => { if (e.key !== "Escape") return;
+    if (!$("addSheet").hidden) closeAdd(); else if (!$("sheet").hidden) closeSheet(); });
 
   let t;
   $("search").addEventListener("input", e => {
@@ -641,6 +730,16 @@ function wire() {
 
   $("reviewBtn").addEventListener("click", () => setMode("review"));
 
+  $("addBtn").addEventListener("click", openAdd);
+  $("addCancel").addEventListener("click", closeAdd);
+  $("addForm").addEventListener("submit", submitAdd);
+  $("list").addEventListener("click", e => {
+    const b = e.target.closest("[data-remove-custom]");
+    if (!b) return;
+    removeCustom(state.store, b.dataset.removeCustom);
+    buildFilters(); applyFilters(); updateBar();
+  });
+
   let clearArmed = false;
   $("review").addEventListener("input", e => {
     if (e.target.id === "notes") { state.notes = e.target.value; save(); }
@@ -651,17 +750,22 @@ function wire() {
     const act = b.dataset.act;
     if (act === "back") setMode("browse");
     else if (act === "remove") {
-      setQty(Number(b.dataset.store), b.dataset.item, "c", 0);
-      setQty(Number(b.dataset.store), b.dataset.item, "b", 0);
+      if (b.dataset.custom) removeCustom(Number(b.dataset.store), b.dataset.custom);
+      else {
+        setQty(Number(b.dataset.store), b.dataset.item, "c", 0);
+        setQty(Number(b.dataset.store), b.dataset.item, "b", 0);
+      }
       renderReview();
+    } else if (act === "add") {
+      openAdd();
     } else if (act === "clear") {
       if (!clearArmed) {
         clearArmed = true; b.textContent = "Tap again to clear every store's lines";
         setTimeout(() => { clearArmed = false; if (b.isConnected) b.textContent = "Clear the whole order"; }, 4000);
-      } else { clearArmed = false; state.cart = {}; state.notes = ""; save(); setMode("browse"); }
+      } else { clearArmed = false; state.cart = {}; state.custom = {}; state.notes = ""; save(); setMode("browse"); }
     } else if (act === "copy") {
-      const ticket = b.closest(".ticket"), division = ticket.dataset.division;
-      const text = orderText(division, groupByDivision().get(division));
+      const ticket = b.closest(".ticket");
+      const text = orderText();
       const label = b.textContent;
       try {
         await navigator.clipboard.writeText(text);
@@ -697,13 +801,12 @@ async function start(hot) {
     const res = await fetch("data.json");
     if (!res.ok) throw new Error(res.status);
     DATA = await res.json();
-    REPS = DATA.reps || {};
   } catch (err) {
     $("status").textContent = "The item list did not load. Check the connection and reload the page.";
     return;
   }
   const saved = (hot && hot.cart) ? hot : loadSaved();
-  if (saved && saved.cart) { state.cart = saved.cart; state.notes = saved.notes || ""; state.store = saved.store; }
+  if (saved && saved.cart) { state.cart = saved.cart; state.custom = saved.custom || {}; state.notes = saved.notes || ""; state.store = saved.store; }
   window.claude?.hot?.snapshot?.(() => state);
   $("status").hidden = true;
   ["top", "scroll"].forEach(id => $(id).hidden = false);
