@@ -172,6 +172,7 @@ button { cursor: pointer; }
 .ticket h3 small { display: block; font-family: var(--body); font-weight: 400; font-size: 13px; color: var(--muted); text-transform: none; }
 .lines { margin: 0; padding: 0 14px 8px; list-style: none; }
 .lines li { display: flex; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); }
+.lines li.div { border-top: 0; padding: 10px 0 2px; font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
 .lines .q { flex: none; width: 92px; font-family: var(--display); font-weight: 700; font-size: 19px; color: var(--flag); }
 .lines .d { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .lines .d small { display: block; color: var(--muted); font-size: 13px; }
@@ -535,9 +536,12 @@ function groupByStore() {
     if (!stores.has(l.store[S.nbr])) stores.set(l.store[S.nbr], { store: l.store, lines: [] });
     stores.get(l.store[S.nbr]).lines.push(l);
   }
-  const name = l => l.custom ? l.custom.desc : l.item[I.desc];
-  // Listed items first, typed-in items last, each alphabetical.
-  for (const s of stores.values()) s.lines.sort((a, b) => (!!a.custom - !!b.custom) || name(a).localeCompare(name(b)));
+  // Within a store: division, then supplier, then item name. Typed-in items go last.
+  const key = l => l.custom ? ["\uffff", "", l.custom.desc] : [l.division, l.item[I.supplier], l.item[I.desc]];
+  for (const s of stores.values()) s.lines.sort((a, b) => {
+    const x = key(a), y = key(b);
+    return x[0].localeCompare(y[0]) || x[1].localeCompare(y[1]) || x[2].localeCompare(y[2]);
+  });
   return stores;
 }
 // Plain text a rep can key from: one block per store, one item per line.
@@ -545,10 +549,15 @@ function orderText() {
   const out = ["ORDER", `Date: ${orderDate()}`];
   for (const s of groupByStore().values()) {
     out.push("", `${s.store[S.name]} (Cust # ${s.store[S.nbr]})`, s.store[S.addr]);
-    for (const l of s.lines)
+    // Under each division: Supplier - Item name - size - pack - item number - quantity
+    let section = null;
+    for (const l of s.lines) {
+      const head = l.custom ? "NOT ON FORM" : l.division.toUpperCase();
+      if (head !== section) { out.push("", head); section = head; }
       out.push(l.custom
-        ? `  ${qtyText(l.q)}  |  NOT ON FORM: ${l.custom.desc}${l.custom.size ? "  " + l.custom.size : ""}`
-        : `  ${qtyText(l.q)}  |  #${l.item[I.nbr]}  ${l.item[I.desc]}  ${l.item[I.size]}  (${l.item[I.bpc]}/cs)`);
+        ? [l.custom.desc, l.custom.size, qtyText(l.q)].filter(Boolean).join(" - ")
+        : [l.item[I.supplier], l.item[I.desc], l.item[I.size], l.item[I.bpc] + "pk", "#" + l.item[I.nbr], qtyText(l.q)].join(" - "));
+    }
   }
   if (state.notes.trim()) out.push("", "Notes: " + state.notes.trim());
   return out.join("\n");
@@ -576,11 +585,14 @@ function renderReview() {
     let body = "";
     for (const s of stores.values()) {
       body += `<h3>${esc(s.store[S.name])}<small>${esc(s.store[S.addr])} · Cust # ${s.store[S.nbr]}</small></h3><ul class="lines">`;
+      let section = null;
       for (const l of s.lines) {
+        const head = l.custom ? "Not on the form" : l.division;
+        if (head !== section) { body += `<li class="div">${esc(head)}</li>`; section = head; }
         const title = l.custom ? l.custom.desc : l.item[I.desc];
         const detail = l.custom
           ? `<b class="typed">Not on the form</b>${l.custom.size ? " · " + esc(l.custom.size) : ""}`
-          : `${esc(l.item[I.size])} · ${l.item[I.bpc]}/cs · #${l.item[I.nbr]}`;
+          : `${esc(l.item[I.supplier])} · ${esc(l.item[I.size])} · ${l.item[I.bpc]}pk · #${l.item[I.nbr]}`;
         const target = l.custom ? `data-custom="${esc(l.custom.id)}"` : `data-item="${l.item[I.nbr]}"`;
         body += `<li><span class="q">${qtyText(l.q)}</span>
           <span class="d">${esc(title)}<small>${detail}</small></span>
