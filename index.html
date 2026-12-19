@@ -77,15 +77,15 @@ button { cursor: pointer; }
 #app { height: 100%; display: flex; flex-direction: column; max-width: 900px; margin: 0 auto; }
 
 /* ---------- header ---------- */
-.top { background: var(--accent); color: var(--accent-ink); padding: 10px 16px; display: flex; gap: 12px; align-items: center; }
+.top { background: var(--accent); color: var(--accent-ink); padding: 6px 16px; display: flex; gap: 12px; align-items: center; }
 .store-btn {
   flex: 1; min-width: 0; text-align: left; background: transparent; border: 1.5px solid color-mix(in srgb, var(--accent-ink) 45%, transparent);
-  color: inherit; border-radius: 6px; padding: 7px 12px; display: flex; align-items: center; gap: 10px;
+  color: inherit; border-radius: 6px; padding: 8px 10px; display: flex; align-items: center; gap: 10px;
 }
 .store-btn .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .store-btn .lbl { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
-.store-btn .name { font-family: var(--display); font-weight: 700; font-size: 22px; line-height: 1.05; text-transform: uppercase; overflow-wrap: anywhere; }
-.store-btn .addr { font-size: 13px; opacity: .9; }
+.store-btn .name { font-family: var(--display); font-weight: 700; font-size: 18px; line-height: 1.1; text-transform: uppercase; overflow-wrap: anywhere; }
+.store-btn .addr { font-size: 12px; line-height: 1.25; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .store-btn .chev { font-size: 13px; font-weight: 600; white-space: nowrap; border-left: 1px solid color-mix(in srgb, var(--accent-ink) 35%, transparent); padding-left: 10px; }
 
 /* ---------- toolbar ---------- */
@@ -110,36 +110,32 @@ button { cursor: pointer; }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .list { display: flex; flex-direction: column; }
 .row {
-  display: grid; grid-template-columns: 1fr; gap: 8px; padding: 12px 16px 12px 12px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 12px 9px 10px;
   border-bottom: 1px solid var(--line); border-left: 4px solid transparent; background: var(--surface);
 }
 .row.has { border-left-color: var(--flag); background: var(--flag-soft); }
-.row h3 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 21px; line-height: 1.1; letter-spacing: .01em; overflow-wrap: anywhere; }
+.row h3 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 19px; line-height: 1.1; letter-spacing: .01em; overflow-wrap: anywhere; }
 .row .meta { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
 .row .meta b { color: var(--ink); font-weight: 600; }
-.facts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 13.5px; }
+.facts { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 13.5px; }
 .facts span { color: var(--muted); }
 .trend { font-weight: 600; }
 .trend.up { color: var(--up); }
 .trend.down { color: var(--down); }
-.qty { display: flex; gap: 12px; flex-wrap: wrap; }
+.qty { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
 .step { display: flex; align-items: center; gap: 6px; }
-.step label { font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .06em; width: 28px; }
+.step label { font-family: var(--display); font-weight: 700; font-size: 14px; letter-spacing: .06em; width: 24px; }
 .step .box { display: flex; border: 1.5px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
-.step button { width: 42px; height: 42px; border: 0; background: transparent; font-size: 22px; font-weight: 500; line-height: 1; }
+.step button { width: 36px; height: 36px; border: 0; background: transparent; font-size: 22px; font-weight: 500; line-height: 1; }
 .step button:active { background: var(--line); }
 .step input {
-  width: 48px; height: 42px; border: 0; border-left: 1.5px solid var(--line); border-right: 1.5px solid var(--line);
+  width: 40px; height: 36px; border: 0; border-left: 1.5px solid var(--line); border-right: 1.5px solid var(--line);
   background: transparent; text-align: center; font-weight: 600; font-size: 17px; -moz-appearance: textfield; border-radius: 0;
 }
 .step input::-webkit-outer-spin-button, .step input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .step.on .box { border-color: var(--flag); }
 .step.on input { color: var(--flag); }
 .empty, .more { padding: 28px 16px; text-align: center; color: var(--muted); }
-@media (min-width: 700px) {
-  .row { grid-template-columns: 1fr auto; align-items: center; }
-  .qty { flex-direction: column; gap: 6px; }
-}
 
 /* ---------- order strip ---------- */
 .bar { display: flex; gap: 12px; align-items: center; padding: 10px 16px; background: var(--surface); border-top: 2px solid var(--ink); }
@@ -221,9 +217,8 @@ button { cursor: pointer; }
 
   <!-- Browse view -->
   <header class="top" id="top" hidden>
-    <button class="store-btn" id="storeBtn" type="button" aria-haspopup="dialog">
+    <button class="store-btn" id="storeBtn" type="button" aria-haspopup="dialog" aria-label="Ordering for this store. Change store">
       <span class="txt">
-        <span class="lbl">Ordering for</span>
         <span class="name" id="storeName"></span>
         <span class="addr" id="storeAddr"></span>
       </span>
