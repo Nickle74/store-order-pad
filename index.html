@@ -536,8 +536,8 @@ function groupByStore() {
     if (!stores.has(l.store[S.nbr])) stores.set(l.store[S.nbr], { store: l.store, lines: [] });
     stores.get(l.store[S.nbr]).lines.push(l);
   }
-  // Within a store: division, then supplier, then item name. Typed-in items go last.
-  const key = l => l.custom ? ["\uffff", "", l.custom.desc] : [l.division, l.item[I.supplier], l.item[I.desc]];
+  // Within a store: division, then item name. Typed-in items go last.
+  const key = l => l.custom ? ["\uffff", "", l.custom.desc] : [l.division, "", l.item[I.desc]];
   for (const s of stores.values()) s.lines.sort((a, b) => {
     const x = key(a), y = key(b);
     return x[0].localeCompare(y[0]) || x[1].localeCompare(y[1]) || x[2].localeCompare(y[2]);
@@ -549,14 +549,14 @@ function orderText() {
   const out = ["ORDER", `Date: ${orderDate()}`];
   for (const s of groupByStore().values()) {
     out.push("", `${s.store[S.name]} (Cust # ${s.store[S.nbr]})`, s.store[S.addr]);
-    // Under each division: Supplier - Item name - size - pack - item number - quantity
+    // Under each division: Item name - size - pack - item number - quantity
     let section = null;
     for (const l of s.lines) {
       const head = l.custom ? "NOT ON FORM" : l.division.toUpperCase();
       if (head !== section) { out.push("", head); section = head; }
       out.push(l.custom
         ? [l.custom.desc, l.custom.size, qtyText(l.q)].filter(Boolean).join(" - ")
-        : [l.item[I.supplier], l.item[I.desc], l.item[I.size], l.item[I.bpc] + "pk", "#" + l.item[I.nbr], qtyText(l.q)].join(" - "));
+        : [l.item[I.desc], l.item[I.size], l.item[I.bpc] + "pk", "#" + l.item[I.nbr], qtyText(l.q)].join(" - "));
     }
   }
   if (state.notes.trim()) out.push("", "Notes: " + state.notes.trim());
@@ -592,7 +592,7 @@ function renderReview() {
         const title = l.custom ? l.custom.desc : l.item[I.desc];
         const detail = l.custom
           ? `<b class="typed">Not on the form</b>${l.custom.size ? " · " + esc(l.custom.size) : ""}`
-          : `${esc(l.item[I.supplier])} · ${esc(l.item[I.size])} · ${l.item[I.bpc]}pk · #${l.item[I.nbr]}`;
+          : `${esc(l.item[I.size])} · ${l.item[I.bpc]}pk · #${l.item[I.nbr]}`;
         const target = l.custom ? `data-custom="${esc(l.custom.id)}"` : `data-item="${l.item[I.nbr]}"`;
         body += `<li><span class="q">${qtyText(l.q)}</span>
           <span class="d">${esc(title)}<small>${detail}</small></span>
