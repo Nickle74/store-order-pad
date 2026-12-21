@@ -7,11 +7,11 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="claude:search" content="A phone and tablet order pad for wine and spirits accounts. Search or filter the portfolio by type and subcategory, see each item's sales rank within its subcategory and an estimated bottle price range, and set case and bottle quantities with steppers. Add anything that is not listed, enter the account, then email, text or copy the order.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* Tokens from the Southern Glazer's design system (tokens.css). Single light theme, as the system defines.
-   Layout idea: white item cards on the page gray, crimson for brand presence and primary actions,
-   gold as a thin rule, mono for item numbers and prices. */
+/* Two layers. This first block is the original structure and layout, with its first set of tokens.
+   The block marked "Airtable DESIGN.md look" near the end of this stylesheet sets the colors, type and
+   shapes actually shown; change the look there. */
 :root {
   --sg-red: #a6192e;
   --sg-red-dark: #8a1023;
@@ -181,6 +181,77 @@ button { cursor: pointer; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .err { margin: 0; color: var(--sg-red); font-weight: 600; font-size: 14px; }
 .status { padding: 40px 16px; text-align: center; color: var(--text-secondary); }
+
+/* ===== Airtable DESIGN.md look: white canvas, dark ink, modest weights, near-black primary button,
+   hairline cards, and signature surfaces (dark navy, coral, cream) used as whole bands. ===== */
+:root {
+  --ink: #181d26; --body: #333840; --muted: #41454d; --hairline: #dddddd; --border-strong: #9297a0;
+  --canvas: #ffffff; --soft: #f8fafc; --strong: #e0e2e6; --coral: #aa2d00; --forest: #0a2e0e; --cream: #f5e9d4;
+  --info-border: #458fff; --success: #006400;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-mono: var(--font-sans);
+}
+body { background: var(--canvas); color: var(--body); font: 400 14px/1.35 var(--font-sans); }
+:focus-visible { outline: 2px solid var(--info-border); outline-offset: 1px; }
+.eyebrow { color: var(--muted); letter-spacing: .04em; font-weight: 500; }
+.top { background: var(--canvas); color: var(--ink); border-bottom: 1px solid var(--hairline); padding: 10px 16px; }
+.top h1 { font-size: 20px; font-weight: 500; letter-spacing: 0; }
+.top h1 small { letter-spacing: .04em; font-weight: 500; color: var(--muted); opacity: 1; text-transform: none; font-size: 12px; }
+.top label { letter-spacing: 0; text-transform: none; font-weight: 500; font-size: 12px; color: var(--muted); }
+.top select { background: var(--canvas); color: var(--ink); border: 1px solid var(--hairline); border-radius: 6px; font-weight: 500; }
+.note { background: var(--cream); color: var(--ink); border: 0; margin: 10px 16px 0; padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 500; }
+.tools { border-bottom: 1px solid var(--hairline); }
+.search, .selects select { border: 1px solid var(--hairline); border-radius: 6px; color: var(--ink); }
+.search::placeholder { color: var(--border-strong); }
+.search:focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--info-border); }
+.clear { background: var(--strong); color: var(--ink); }
+.chip { border: 1px solid var(--hairline); color: var(--ink); font-weight: 500; font-size: 14px; }
+.chip small { color: var(--muted); }
+.chip[aria-pressed="true"], .chip.order[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.count { color: var(--muted); font-size: 13px; }
+.list { gap: 10px; padding: 12px 16px 0; }
+.row { border: 1px solid var(--hairline); border-radius: 10px; box-shadow: none; padding: 14px; }
+.row.has { background: var(--soft); border-color: var(--ink); box-shadow: none; }
+.row h3 { font-size: 16px; font-weight: 500; letter-spacing: 0; color: var(--ink); }
+.row .meta { font-size: 13px; color: var(--muted); }
+.facts { font-size: 13px; color: var(--body); }
+.facts span { color: var(--muted); }
+.price { font-weight: 600; color: var(--ink); }
+.rank { background: var(--strong); color: var(--ink); border: 0; border-radius: 9999px; padding: 2px 8px; font-size: 12px; font-weight: 500; }
+.rank.top { background: var(--ink); color: #fff; }
+.trend.up { color: var(--success); } .trend.down { color: var(--coral); }
+.step label { color: var(--muted); font-weight: 500; letter-spacing: .04em; }
+.step .box { border: 1px solid var(--hairline); border-radius: 6px; }
+.step input { border-color: var(--hairline); color: var(--ink); font-weight: 500; }
+.step.on .box { border-color: var(--ink); } .step.on input { color: var(--ink); font-weight: 600; }
+.btn { background: var(--ink); border-color: var(--ink); color: #fff; border-radius: 12px; font-size: 16px; font-weight: 500; min-height: 48px; padding: 0 22px; }
+.btn:hover { background: #0d1218; }
+.btn.ghost { background: var(--canvas); color: var(--ink); border-color: var(--hairline); }
+.btn.warn { background: var(--canvas); color: var(--coral); border-color: var(--hairline); }
+.btn.small { min-height: 36px; border-radius: 10px; }
+/* order strip as the dark signature band */
+.bar { background: var(--ink); border-top: 0; box-shadow: none; color: #fff; padding: 12px 16px; }
+.bar .big { font-size: 18px; font-weight: 500; letter-spacing: 0; color: #fff; }
+.bar .sub { color: #c9ccd2; }
+.bar .btn { background: var(--canvas); color: var(--ink); border-color: var(--canvas); }
+/* review */
+.review h1 { font-size: 32px; font-weight: 400; letter-spacing: 0; line-height: 1.2; color: var(--ink); }
+.review .lede { color: var(--body); }
+.field label { font-weight: 500; color: var(--ink); }
+.field textarea { border: 1px solid var(--hairline); border-radius: 6px; }
+.ticket { border: 1px solid var(--hairline); border-top: 1px solid var(--hairline); border-radius: 12px; box-shadow: none; overflow: hidden; }
+.ticket::before { content: "Your order"; display: block; background: var(--coral); color: #fff; padding: 18px 16px; font-size: 24px; font-weight: 400; line-height: 1.2; }
+.lines li { border-top-color: var(--hairline); }
+.lines .q { color: var(--ink); font-weight: 600; font-size: 14px; }
+.lines .d { font-weight: 500; color: var(--ink); }
+.lines .d small { color: var(--muted); font-size: 13px; }
+.lines .x { border: 1px solid var(--hairline); border-radius: 9999px; }
+.typed { color: var(--coral); }
+.ticket footer { border-top-color: var(--hairline); background: var(--soft); }
+.ticket footer .tot, .hint { color: var(--body); }
+/* Fields stay at 16px so iPhones do not zoom in when one takes focus. */
+input, select, textarea { font-size: 16px; }
+.row { padding: 12px; }
 </style>
 </head>
 <body>
