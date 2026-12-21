@@ -27,3 +27,13 @@ Build the data, serve the folder, and check at a 390px-wide viewport:
 
     python build_data.py data/order-sheet.xlsx data.json
     python -m http.server 8000
+
+## The general order pad (`general/`)
+
+A second app at https://nickle74.github.io/store-order-pad/general/ for any account, styled with the owner's Southern Glazer's design system tokens (no company name or logo on the page).
+
+- `general/index.html`: the app. No store picker; the buyer types the account on the review screen. Division is a dropdown.
+- `general/build_data.py`: turns the owner's `Order Pad.csv` (kept in their Google Drive "Order Form" folder, not in this repository) into `general/data.json`.
+- `general/data.json` is committed, because the CSV holds sales volumes the owner does not want public. It carries no volumes: only each item's rank by 9L cases within its subcategory, an overall popularity position, and the change against last year.
+- Prices show as an estimate range: bottle cost minus 10% to plus 10%, each rounded to the dollar.
+- To refresh: download the CSV from Drive, run `python general/build_data.py <csv> general/data.json`, commit and push. Do not commit the CSV.

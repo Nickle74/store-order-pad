@@ -31,6 +31,9 @@ jobs:
           echo "Using $file"
           python build_data.py "$file" _site/data.json
           cp index.html _site/
+          # The general (all accounts) order pad ships with its data already built.
+          mkdir -p _site/general
+          cp general/index.html general/data.json _site/general/
           printf 'User-agent: *\nDisallow: /\n' > _site/robots.txt
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
