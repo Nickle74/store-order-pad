@@ -6,6 +6,10 @@
 <title>Order pad</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="claude:search" content="A phone and tablet order pad for wine and spirits accounts. Search or filter the portfolio by type and subcategory, see each item's sales rank within its subcategory and an estimated bottle price range, and set case and bottle quantities with steppers. Add anything that is not listed, enter the account, then email, text or copy the order.">
+<script>
+// Apply a saved light/dark choice before the page paints. With no saved choice the phone's setting decides.
+try { const t = localStorage.getItem("orderpad.theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -186,19 +190,50 @@ button { cursor: pointer; }
    hairline cards, and signature surfaces (dark navy, coral, cream) used as whole bands. ===== */
 :root {
   --ink: #181d26; --body: #333840; --muted: #41454d; --hairline: #dddddd; --border-strong: #9297a0;
-  --canvas: #ffffff; --soft: #f8fafc; --strong: #e0e2e6; --coral: #aa2d00; --forest: #0a2e0e; --cream: #f5e9d4;
+  --canvas: #ffffff; --soft: #f8fafc; --strong: #e0e2e6; --coral: #aa2d00; --coral-fill: #aa2d00; --cream: #f5e9d4;
   --info-border: #458fff; --success: #006400;
+  /* fill = solid primary surfaces (buttons, pressed chips, top-rank badge); bar = the order strip */
+  --fill: #181d26; --fill-hover: #0d1218; --on-fill: #ffffff;
+  --bar-bg: #181d26; --bar-fg: #ffffff; --bar-sub: #c9ccd2;
+  --header-bg: #a6192e; --header-field: #8a1023;
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   --font-mono: var(--font-sans);
+  color-scheme: light;
 }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ink: #f4f6f8; --body: #d5d9df; --muted: #a3a9b3; --hairline: #363c48; --border-strong: #6b7280;
+    --canvas: #14181f; --soft: #1c212b; --strong: #2c323e; --coral: #ff9068; --success: #62cf6c;
+    --fill: #f4f6f8; --fill-hover: #ffffff; --on-fill: #181d26;
+    --bar-bg: #1c212b; --bar-fg: #f4f6f8; --bar-sub: #a3a9b3;
+    --header-bg: #7f1425; --header-field: #641020;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --ink: #f4f6f8; --body: #d5d9df; --muted: #a3a9b3; --hairline: #363c48; --border-strong: #6b7280;
+  --canvas: #14181f; --soft: #1c212b; --strong: #2c323e; --coral: #ff9068; --success: #62cf6c;
+  --fill: #f4f6f8; --fill-hover: #ffffff; --on-fill: #181d26;
+  --bar-bg: #1c212b; --bar-fg: #f4f6f8; --bar-sub: #a3a9b3;
+  --header-bg: #7f1425; --header-field: #641020;
+  color-scheme: dark;
+}
+/* Surfaces the first layer painted white: route them through the canvas token so dark mode reaches them. */
+.search, .chip, .selects select, .step .box, .field textarea, .ticket, .lines .x, .row, .sheet { background: var(--canvas); }
+.fallback { background: var(--soft); color: var(--body); border-color: var(--hairline); }
+.empty, .more, .status { color: var(--muted); }
+.typedqty { color: var(--coral); }
+.step button:active { background: var(--strong); }
 body { background: var(--canvas); color: var(--body); font: 400 14px/1.35 var(--font-sans); }
 :focus-visible { outline: 2px solid var(--info-border); outline-offset: 1px; }
 .eyebrow { color: var(--muted); letter-spacing: .04em; font-weight: 500; }
-.top { background: var(--canvas); color: var(--ink); border-bottom: 1px solid var(--hairline); padding: 10px 16px; }
+.top { background: var(--header-bg); color: #fff; border-bottom: 0; padding: 10px 16px; }
 .top h1 { font-size: 20px; font-weight: 500; letter-spacing: 0; }
-.top h1 small { letter-spacing: .04em; font-weight: 500; color: var(--muted); opacity: 1; text-transform: none; font-size: 12px; }
-.top label { letter-spacing: 0; text-transform: none; font-weight: 500; font-size: 12px; color: var(--muted); }
-.top select { background: var(--canvas); color: var(--ink); border: 1px solid var(--hairline); border-radius: 6px; font-weight: 500; }
+.top h1 small { letter-spacing: 0; font-weight: 400; color: #fff; opacity: .85; text-transform: none; font-size: 12px; }
+.top label { letter-spacing: 0; text-transform: none; font-weight: 500; font-size: 12px; color: #fff; }
+.top select { background: var(--header-field); color: #fff; border: 1px solid rgba(255,255,255,.45); border-radius: 6px; font-weight: 500; }
+.themebtn { flex: none; align-self: flex-end; width: 36px; height: 36px; border: 1px solid rgba(255,255,255,.45); border-radius: 9999px; background: var(--header-field); color: #fff; display: grid; place-items: center; padding: 0; }
+.themebtn svg { width: 18px; height: 18px; }
 .note { background: var(--cream); color: var(--ink); border: 0; margin: 10px 16px 0; padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 500; }
 .tools { border-bottom: 1px solid var(--hairline); }
 .search, .selects select { border: 1px solid var(--hairline); border-radius: 6px; color: var(--ink); }
@@ -207,7 +242,7 @@ body { background: var(--canvas); color: var(--body); font: 400 14px/1.35 var(--
 .clear { background: var(--strong); color: var(--ink); }
 .chip { border: 1px solid var(--hairline); color: var(--ink); font-weight: 500; font-size: 14px; }
 .chip small { color: var(--muted); }
-.chip[aria-pressed="true"], .chip.order[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.chip[aria-pressed="true"], .chip.order[aria-pressed="true"] { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
 .count { color: var(--muted); font-size: 13px; }
 .list { gap: 10px; padding: 12px 16px 0; }
 .row { border: 1px solid var(--hairline); border-radius: 10px; box-shadow: none; padding: 14px; }
@@ -218,29 +253,30 @@ body { background: var(--canvas); color: var(--body); font: 400 14px/1.35 var(--
 .facts span { color: var(--muted); }
 .price { font-weight: 600; color: var(--ink); }
 .rank { background: var(--strong); color: var(--ink); border: 0; border-radius: 9999px; padding: 2px 8px; font-size: 12px; font-weight: 500; }
-.rank.top { background: var(--ink); color: #fff; }
+.rank.top { background: var(--fill); color: var(--on-fill); }
 .trend.up { color: var(--success); } .trend.down { color: var(--coral); }
 .step label { color: var(--muted); font-weight: 500; letter-spacing: .04em; }
 .step .box { border: 1px solid var(--hairline); border-radius: 6px; }
 .step input { border-color: var(--hairline); color: var(--ink); font-weight: 500; }
 .step.on .box { border-color: var(--ink); } .step.on input { color: var(--ink); font-weight: 600; }
-.btn { background: var(--ink); border-color: var(--ink); color: #fff; border-radius: 12px; font-size: 16px; font-weight: 500; min-height: 48px; padding: 0 22px; }
-.btn:hover { background: #0d1218; }
+.btn { background: var(--fill); border-color: var(--fill); color: var(--on-fill); border-radius: 12px; font-size: 16px; font-weight: 500; min-height: 48px; padding: 0 22px; }
+.btn:hover { background: var(--fill-hover); }
+.btn.ghost:hover, .btn.warn:hover { background: var(--soft); }
 .btn.ghost { background: var(--canvas); color: var(--ink); border-color: var(--hairline); }
 .btn.warn { background: var(--canvas); color: var(--coral); border-color: var(--hairline); }
 .btn.small { min-height: 36px; border-radius: 10px; }
 /* order strip as the dark signature band */
-.bar { background: var(--ink); border-top: 0; box-shadow: none; color: #fff; padding: 12px 16px; }
-.bar .big { font-size: 18px; font-weight: 500; letter-spacing: 0; color: #fff; }
-.bar .sub { color: #c9ccd2; }
-.bar .btn { background: var(--canvas); color: var(--ink); border-color: var(--canvas); }
+.bar { background: var(--bar-bg); border-top: 1px solid var(--hairline); box-shadow: none; color: var(--bar-fg); padding: 12px 16px; }
+.bar .big { font-size: 18px; font-weight: 500; letter-spacing: 0; color: var(--bar-fg); }
+.bar .sub { color: var(--bar-sub); }
+.bar .btn { background: #ffffff; color: #181d26; border-color: #ffffff; }
 /* review */
 .review h1 { font-size: 32px; font-weight: 400; letter-spacing: 0; line-height: 1.2; color: var(--ink); }
 .review .lede { color: var(--body); }
 .field label { font-weight: 500; color: var(--ink); }
 .field textarea { border: 1px solid var(--hairline); border-radius: 6px; }
 .ticket { border: 1px solid var(--hairline); border-top: 1px solid var(--hairline); border-radius: 12px; box-shadow: none; overflow: hidden; }
-.ticket::before { content: "Your order"; display: block; background: var(--coral); color: #fff; padding: 18px 16px; font-size: 24px; font-weight: 400; line-height: 1.2; }
+.ticket::before { content: "Your order"; display: block; background: var(--header-bg); color: #fff; padding: 18px 16px; font-size: 24px; font-weight: 400; line-height: 1.2; }
 .lines li { border-top-color: var(--hairline); }
 .lines .q { color: var(--ink); font-weight: 600; font-size: 14px; }
 .lines .d { font-weight: 500; color: var(--ink); }
@@ -263,6 +299,9 @@ input, select, textarea { font-size: 16px; }
     <label for="division">Division
       <select id="division"></select>
     </label>
+    <button class="themebtn" id="themeBtn" type="button" aria-label="Switch between light and dark mode">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
+    </button>
   </header>
 
   <section class="tools" id="tools" hidden>
@@ -673,6 +712,12 @@ function submitAdd(e) {
 /* ---------- events ---------- */
 function wire() {
   $("division").addEventListener("change", e => selectDivision(Number(e.target.value)));
+  $("themeBtn").addEventListener("click", () => {
+    const root = document.documentElement;
+    const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.dataset.theme = dark ? "light" : "dark";
+    try { localStorage.setItem("orderpad.theme", root.dataset.theme); } catch (e) { /* choice lasts for this visit only */ }
+  });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("addSheet").hidden) closeAdd(); });
 
   let t;
