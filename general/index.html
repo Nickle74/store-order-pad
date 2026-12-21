@@ -259,13 +259,11 @@ input, select, textarea { font-size: 16px; }
   <div class="status" id="status">Loading the portfolio…</div>
 
   <header class="top" id="top" hidden>
-    <h1><small>All accounts</small>Order Pad</h1>
+    <h1>Order Pad<small>Prices are estimates</small></h1>
     <label for="division">Division
       <select id="division"></select>
     </label>
   </header>
-
-  <p class="note" id="note" hidden>Pricing shown is an estimate. Your sales consultant will confirm final pricing.</p>
 
   <section class="tools" id="tools" hidden>
     <div class="searchwrap">
@@ -602,7 +600,7 @@ function renderReview() {
     html += `<article class="ticket">
       ${body}
       <footer>
-        <div class="tot">${unitsText(t)} · estimated ${rangeText(t.lo, t.hi)}</div>
+        <div class="tot">${unitsText(t)} · estimated ${rangeText(t.lo, t.hi)}. Pricing is an estimate; your sales consultant will confirm final pricing.</div>
         <a class="btn" id="mailLink" href="#">Email Order</a>
         <a class="btn" id="smsLink" href="#">Text Order</a>
         <button class="btn ghost" type="button" data-act="copy">Copy Order</button>
@@ -801,7 +799,7 @@ async function start(hot) {
   window.claude?.hot?.snapshot?.(() => state);
   $("division").innerHTML = DATA.divisions.map((d, i) => `<option value="${i}">${esc(d)}</option>`).join("");
   $("status").hidden = true;
-  ["top", "note", "scroll"].forEach(id => $(id).hidden = false);
+  ["top", "scroll"].forEach(id => $(id).hidden = false);
   wire();
   selectDivision(state.division);
   setMode("browse");
