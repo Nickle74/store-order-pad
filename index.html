@@ -60,6 +60,8 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
+/* Stops the double-tap zoom that fired when tapping + or − quickly. Pinch zoom still works. */
+html { touch-action: manipulation; }
 body {
   background: var(--paper);
   color: var(--ink);
