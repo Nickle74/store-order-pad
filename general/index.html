@@ -98,8 +98,12 @@ button { cursor: pointer; }
 .chip.order[aria-pressed="true"] { background: var(--sg-red); border-color: var(--sg-red); }
 .selects { display: flex; gap: 8px; align-items: center; }
 .clearfilters { flex: none; height: 40px; padding: 0 4px; border: 0; background: transparent; color: var(--ink); font-size: 14px; font-weight: 500; text-decoration: underline; }
-.selects.grid { display: grid; grid-template-columns: 1fr 1fr; }
-.selects.grid select { width: 100%; }
+/* One row that scrolls sideways, so the filters cost a single line of height. */
+.selects.filters { overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; margin-right: -16px; padding-right: 16px; }
+.selects.filters::-webkit-scrollbar { display: none; }
+.selects.filters > * { flex: none; }
+.selects.filters select { flex: none; width: auto; max-width: 200px; }
+.selects.filters select.set { border-color: var(--ink); background: var(--soft); font-weight: 500; }
 .selects .chip { height: 40px; border-radius: 6px; }
 .selects select { flex: 1; min-width: 0; height: 40px; padding: 0 8px; border: 1px solid var(--border-default); border-radius: var(--radius-md); background: #fff; font-size: 16px; }
 .count { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
@@ -313,13 +317,13 @@ input, select, textarea { font-size: 16px; }
       <input class="search" id="search" type="text" inputmode="search" placeholder="Search item, brand, supplier or item number" autocomplete="off" enterkeyhint="search" aria-label="Search items">
       <button class="clear" id="searchClear" type="button" aria-label="Clear search" hidden>&times;</button>
     </div>
-    <div class="selects grid">
+    <div class="selects filters" id="filters" role="group" aria-label="Filters">
+      <button class="clearfilters" id="clearFilters" type="button" hidden>Clear</button>
+      <button class="chip order" id="inOrderBtn" type="button" aria-pressed="false">In Order <small id="inOrderN">0</small></button>
       <select id="cls" aria-label="Category"></select>
       <select id="sub" aria-label="Subcategory"></select>
       <select id="supplier" aria-label="Supplier"></select>
       <select id="brand" aria-label="Brand"></select>
-    </div>
-    <div class="selects">
       <select id="sort" aria-label="Sort">
         <option value="vol">Top sellers first</option>
         <option value="rank">By subcategory, then rank</option>
@@ -327,9 +331,7 @@ input, select, textarea { font-size: 16px; }
         <option value="up">Biggest gain vs last year</option>
         <option value="down">Biggest drop vs last year</option>
       </select>
-      <button class="chip order" id="inOrderBtn" type="button" aria-pressed="false">In Order <small id="inOrderN">0</small></button>
       <span class="count" id="count"></span>
-      <button class="clearfilters" id="clearFilters" type="button" hidden>Clear</button>
     </div>
   </section>
 
@@ -465,6 +467,7 @@ function buildFilters() {
       $(facet).innerHTML = `<option value="">All ${plural}</option>` +
         [...counts.keys()].sort().map(v => `<option value="${esc(v)}">${esc(titleCase(v))} (${counts.get(v)})</option>`).join("");
       $(facet).value = view[facet];
+      $(facet).classList.toggle("set", !!view[facet]); // outlined, so a filter scrolled out of sight still shows as on
     }
   }
   $("clearFilters").hidden = !FACETS.some(([f]) => view[f]);
