@@ -1,74 +1,116 @@
-"""Turn the Order Pad CSV into the data.json the app reads.
+"""Turn the owner's order-form CSV into the data.json the general order pad reads.
 
-Usage: python build_data.py data/order-pad.csv data.json
+Usage: python build_data.py "<Order_Form Mon YY R12.csv>" data.json ["file name, if the CSV was saved under another name"]
 
-9L cases = cases sold x bottles per case x litres per bottle / 9.
-Each item is ranked by 9L cases within its sub-category (PIM Item Sub Class).
+Two layouts are understood, matched by column name:
+  - the rolling-12 form (Class (PIM), Sub-Class (PIM), Item, Item No., 12M LME 9L Depl, 12M LY, ...)
+  - the earlier order pad (Corp Item Description, Corp Item Nbr, DCM Cases, DCM Cases LY, ...)
+Division, bottles per case and bottle cost are optional; the app hides what a file does not carry.
 
-The output is public, so it carries no volumes: only the rank, an overall popularity
-position ("pop") for sorting, and the change against last year as a fraction ("chg").
+The output is public, so it carries no volumes: only each item's rank by 9L cases within its
+sub-category, an overall popularity position ("pop"), and the change against last year ("chg").
 """
-import csv, json, re, sys, collections
+import csv, json, os, re, sys, collections
+
+ALIASES = {
+    "nbr": ["Item No.", "Corp Item Nbr"],
+    "desc": ["Item", "Corp Item Description"],
+    "size": ["Size", "Corp Item Size"],
+    "cls": ["Class (PIM)", "Corp Item Product Class Name"],
+    "sub": ["Sub-Class (PIM)", "PIM Item Sub Class Description"],
+    "supplier": ["Supplier", "Corp Supplier Name"],
+    "group": ["Sub Group", "Corp Product Sub-Group Name"],
+    "brand": ["Brand", "Corp Item Brand Name"],
+    "tier": ["Price Tier (PIM)"],
+    "div": ["Division"],
+    "bpc": ["Bottles Per Case", "Corp Item Bottles Per Case"],
+    "cost": ["Appx Btl Cost"],
+    "vol9": ["12M LME 9L Depl"],      # already in 9L cases
+    "cases": ["DCM Cases"],           # physical cases: converted with pack and bottle size
+    "ly": ["12M LY", "DCM Cases LY"],
+}
 
 def num(text):
     text = re.sub(r"[^0-9.\-]", "", text or "")
-    return float(text) if text not in ("", "-", ".") else 0.0
+    try:
+        return float(text)
+    except ValueError:
+        return 0.0
 
 def litres(size):
     m = re.match(r"\s*([0-9.]+)\s*(ML|L|Z)\s*$", size.upper())
     if not m:
-        return None  # e.g. "UNIT": no volume, so no 9L figure
+        return None
     n = float(m.group(1))
     return {"ML": n / 1000, "L": n, "Z": n * 0.0295735}[m.group(2)]
 
-def tidy(x, places=1):
+def tidy(x, places=2):
     x = round(x, places)
     return int(x) if x == int(x) else x
 
 rows = list(csv.DictReader(open(sys.argv[1], encoding="utf-8-sig", newline="")))
+header = rows[0].keys()
+col = {key: next((h for h in names if h in header), None) for key, names in ALIASES.items()}
+for need in ("nbr", "desc", "size", "cls", "sub", "supplier", "ly"):
+    if not col[need]:
+        sys.exit(f"The file has no column for {need}: expected one of {ALIASES[need]}")
+if not (col["vol9"] or col["cases"]):
+    sys.exit("The file has no volume column (12M LME 9L Depl or DCM Cases)")
+get = lambda r, key: (r.get(col[key]) or "").strip() if col[key] else ""
+
 divisions, items = [], []
 for r in rows:
-    if not (r.get("Corp Item Nbr") or "").strip():
+    if not get(r, "nbr"):
         continue
-    div = r["Division"].strip()
+    div = get(r, "div")
     if div not in divisions:
         divisions.append(div)
-    bpc, cases, vol = int(num(r["Corp Item Bottles Per Case"])), num(r["DCM Cases"]), litres(r["Corp Item Size"])
+    bpc = int(num(get(r, "bpc"))) or None
+    if col["vol9"]:
+        vol, ly = num(get(r, "vol9")), num(get(r, "ly"))
+    else:
+        per = litres(get(r, "size"))
+        factor = None if per is None or not bpc else bpc * per / 9
+        vol = None if factor is None else num(get(r, "cases")) * factor
+        ly = num(get(r, "ly"))  # same unit as cases, so the ratio below still holds
+        if factor is not None:
+            ly *= factor
+    if vol is None:
+        chg = None
+    elif ly > 0:
+        chg = round((vol - ly) / ly, 3)
+    else:
+        chg = "new" if vol > 0 else None
     items.append({
-        "nbr": int(num(r["Corp Item Nbr"])), "desc": r["Corp Item Description"].strip(), "size": r["Corp Item Size"].strip(),
-        "bpc": bpc, "brand": r["Corp Item Brand Name"].strip(), "cls": r["Corp Item Product Class Name"].strip(),
-        "sub": r["PIM Item Sub Class Description"].strip(), "supplier": r["Corp Supplier Name"].strip(),
-        "div": divisions.index(div), "cost": tidy(num(r["Appx Btl Cost"]), 2),
-        "cases": tidy(cases), "ly": tidy(num(r["DCM Cases LY"])),
-        "nine": None if vol is None else tidy(cases * bpc * vol / 9),
+        "nbr": int(num(get(r, "nbr"))), "desc": get(r, "desc"), "size": get(r, "size"), "bpc": bpc,
+        "brand": get(r, "brand"), "group": get(r, "group"), "tier": get(r, "tier"),
+        "cls": get(r, "cls"), "sub": get(r, "sub"), "supplier": get(r, "supplier"), "div": divisions.index(div),
+        "cost": tidy(num(get(r, "cost"))) if get(r, "cost") else None, "chg": chg, "_vol": vol,
     })
 
-# Rank by 9L cases within division + sub-category. Ties share a rank; items with no volume figure are unranked.
+# Rank by 9L cases within division + sub-category. Ties share a rank; items with no volume are unranked.
 groups = collections.defaultdict(list)
 for it in items:
     groups[(it["div"], it["sub"])].append(it)
 for group in groups.values():
-    ranked = sorted((i for i in group if i["nine"] is not None), key=lambda i: -i["nine"])
+    ranked = sorted((i for i in group if i["_vol"] is not None), key=lambda i: -i["_vol"])
     for pos, it in enumerate(ranked):
-        it["rank"] = ranked[pos - 1]["rank"] if pos and ranked[pos - 1]["nine"] == it["nine"] else pos + 1
+        it["rank"] = ranked[pos - 1]["rank"] if pos and ranked[pos - 1]["_vol"] == it["_vol"] else pos + 1
     for it in group:
         it.setdefault("rank", None)
         it["of"] = len(ranked)
-
-# Overall popularity position by 9L cases (1 = most), and change vs last year, in place of the volumes themselves.
-for pos, it in enumerate(sorted(items, key=lambda i: -(i["nine"] if i["nine"] is not None else -1))):
+for pos, it in enumerate(sorted(items, key=lambda i: -(i["_vol"] if i["_vol"] is not None else float("-inf")))):
     it["pop"] = pos + 1
-for it in items:
-    if it["ly"] > 0:
-        it["chg"] = round((it["cases"] - it["ly"]) / it["ly"], 3)
-    else:
-        it["chg"] = "new" if it["cases"] > 0 else None
 
-cols = ["nbr", "desc", "size", "bpc", "brand", "cls", "sub", "supplier", "div", "cost", "rank", "of", "pop", "chg"]
+# "Order_Form Nov26 R12.csv" -> "Nov 2026": shown in the app so the buyer can see how current the data is.
+m = re.search(r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[ _-]?(\d{2,4})", sys.argv[3] if len(sys.argv) > 3 else os.path.basename(sys.argv[1]), re.I)
+as_of = f"{m.group(1).title()} {m.group(2) if len(m.group(2)) == 4 else '20' + m.group(2)}" if m else ""
+
+cols = ["nbr", "desc", "size", "bpc", "brand", "group", "tier", "cls", "sub", "supplier", "div", "cost", "rank", "of", "pop", "chg"]
 j = lambda o: json.dumps(o, separators=(",", ":"), ensure_ascii=False)
 with open(sys.argv[2], "w") as f:
-    f.write('{"divisions":%s,\n"columns":%s,\n"items":[\n' % (j(divisions), j(cols)))
+    f.write('{"asOf":%s,\n"divisions":%s,\n"columns":%s,\n"items":[\n' % (j(as_of), j(divisions), j(cols)))
     f.write(",\n".join(j([it[c] for c in cols]) for it in items))
     f.write("\n]}\n")
-print(len(items), "items,", len(groups), "sub-category groups,", divisions)
-print("no volume:", sum(1 for i in items if i["nine"] is None))
+print(len(items), "items,", len(groups), "sub-category groups, divisions:", divisions, "| as of:", as_of or "(not in file name)")
+print("has pack:", any(i["bpc"] for i in items), "| has cost:", any(i["cost"] for i in items), "| has brand:", any(i["brand"] for i in items))

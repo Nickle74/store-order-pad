@@ -322,8 +322,8 @@ input, select, textarea { font-size: 16px; }
   <div class="status" id="status">Loading the portfolio…</div>
 
   <header class="top" id="top" hidden>
-    <h1>Order Pad<small>Prices are estimates</small></h1>
-    <label for="division">Division
+    <h1>Order Pad<small id="subline"></small></h1>
+    <label for="division" id="divisionLabel">Division
       <select id="division"></select>
     </label>
     <button class="themebtn" id="themeBtn" type="button" aria-label="Switch between light and dark mode">
@@ -344,6 +344,8 @@ input, select, textarea { font-size: 16px; }
       <select id="sub" aria-label="Subcategory"></select>
       <select id="supplier" aria-label="Supplier"></select>
       <select id="brand" aria-label="Brand"></select>
+      <select id="group" aria-label="Product group"></select>
+      <select id="tier" aria-label="Price tier"></select>
       <select id="sort" aria-label="Sort">
         <option value="vol">Top sellers first</option>
         <option value="rank">By subcategory, then rank</option>
@@ -417,12 +419,15 @@ const SAVE_KEY = "orderpad.general.v1";
 const PAGE = 40;
 const PRICE_SPREAD = 0.10; // estimated price is shown as cost minus 10% to cost plus 10%, each rounded to the dollar
 
-let DATA = null;   // { divisions: [...], items: [{nbr, desc, size, bpc, brand, cls, sub, supplier, div, cost, rank, of, pop, chg}] }
+let DATA = null;   // { asOf, divisions: [...], items: [{nbr, desc, size, bpc, brand, group, tier, cls, sub, supplier, div, cost, rank, of, pop, chg}] }
+// bpc (bottles per case) and cost are null when the file does not carry them; pack, price and case-break hints then stay hidden.
 // state.cart[itemNbr] = { c: cases, b: bottles }; state.custom = [{ id, desc, size, c, b }] for typed-in items
 const state = { division: 0, cart: {}, custom: [], account: "", notes: "" };
 // cls, sub, supplier and brand are the four dropdown filters ("" = all); inOrder shows only what is on the order.
 const view = { mode: "browse", q: "", cls: "", sub: "", supplier: "", brand: "", inOrder: false, favOnly: false, notice: "", sort: "vol", rows: [], shown: 0, pool: [] };
-const FACETS = [["cls", "categories"], ["sub", "subcategories"], ["supplier", "suppliers"], ["brand", "brands"]];
+// Brand, product group and price tier join this list at startup when the data file carries them.
+const FACETS = [["cls", "categories"], ["sub", "subcategories"], ["supplier", "suppliers"]];
+const OPTIONAL_FACETS = [["brand", "brands"], ["group", "product groups"], ["tier", "price tiers"]];
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -473,8 +478,8 @@ function orderLines() {
   for (const itemNbr of Object.keys(state.cart)) {
     const item = DATA.byNbr.get(Number(itemNbr));
     if (!item) continue; // item no longer on the form
-    const q = state.cart[itemNbr], btls = q.c * item.bpc + q.b;
-    out.push({ item, q, lo: btls * low(item.cost), hi: btls * high(item.cost), division: DATA.divisions[item.div] });
+    const q = state.cart[itemNbr], priced = item.cost != null && item.bpc != null, btls = priced ? q.c * item.bpc + q.b : 0;
+    out.push({ item, q, lo: priced ? btls * low(item.cost) : 0, hi: priced ? btls * high(item.cost) : 0, division: DATA.divisions[item.div] });
   }
   // Division, then item name. Typed-in items go last.
   out.sort((a, b) => a.division.localeCompare(b.division) || a.item.desc.localeCompare(b.item.desc));
@@ -581,9 +586,10 @@ function rowHtml(it) {
         <button class="star" type="button" data-fav aria-pressed="${!!favs[it.nbr]}" aria-label="My usual: ${esc(titleCase(it.desc))}">${STAR_SVG}</button>
         <h3>${esc(titleCase(it.desc))}</h3>
       </div>
-      <p class="meta">${esc(it.size)} · ${it.bpc}pk · #${it.nbr}</p>
+      <p class="meta">${esc(it.size)}${it.bpc ? ` · ${it.bpc}pk` : ""} · #${it.nbr}</p>
       <ul class="facts">
-        <li><span>Est.</span> <b class="price">${rangeText(low(it.cost), high(it.cost))}</b> <span>btl</span> · ${rangeText(low(it.cost) * it.bpc, high(it.cost) * it.bpc)} <span>cs</span></li>
+        ${it.cost != null ? `<li><span>Est.</span> <b class="price">${rangeText(low(it.cost), high(it.cost))}</b> <span>btl</span>${it.bpc ? ` · ${rangeText(low(it.cost) * it.bpc, high(it.cost) * it.bpc)} <span>cs</span>` : ""}</li>`
+          : it.tier && !/no price tier/i.test(it.tier) ? `<li><span>${esc(it.tier)}</span></li>` : ""}
         <li>${rank}${trend ? " · " + trend : ""}</li>
       </ul>
     </div>
@@ -593,7 +599,7 @@ function rowHtml(it) {
 }
 // Bottles that add up to full cases: offer to move them to the case line, so the order has no odd bottle counts.
 function caseBreak(q, bpc) {
-  if (bpc < 2 || q.b < bpc) return null;
+  if (!bpc || bpc < 2 || q.b < bpc) return null;
   const c = q.c + Math.floor(q.b / bpc), b = q.b % bpc;
   return { c, b, label: `Make it ${c} CS${b ? ` + ${b} BTL` : ""}` };
 }
@@ -648,7 +654,7 @@ function updateBar() {
     $("barSub").textContent = "Tap + on an item to start the order";
   } else {
     $("barBig").textContent = unitsText(t);
-    $("barSub").textContent = `${plural(t.lines.length, "line")} · est. ${rangeText(t.lo, t.hi)}`;
+    $("barSub").textContent = plural(t.lines.length, "line") + (t.hi ? ` · est. ${rangeText(t.lo, t.hi)}` : "");
   }
   // With nothing on the order, the button opens past orders instead (when there are any).
   const hist = !t.lines.length && pastOrders().length > 0;
@@ -672,10 +678,10 @@ function orderText() {
   let section = null;
   for (const l of orderLines()) {
     const head = l.custom ? "NOT ON FORM" : l.division.toUpperCase();
-    if (head !== section) { out.push("", head); section = head; }
+    if (head !== section) { out.push(...(head ? ["", head] : [""])); section = head; }
     out.push(l.custom
       ? [l.custom.desc, l.custom.size, qtyText(l.q)].filter(Boolean).join(" - ")
-      : [l.item.desc, l.item.size, l.item.bpc + "pk", "#" + l.item.nbr, qtyText(l.q)].join(" - "));
+      : [l.item.desc, l.item.size, l.item.bpc ? l.item.bpc + "pk" : "", "#" + l.item.nbr, qtyText(l.q)].filter(Boolean).join(" - "));
   }
   if (state.notes.trim()) out.push("", "Notes: " + state.notes.trim());
   return out.join("\n");
@@ -687,7 +693,7 @@ function renderReview() {
       <div>
         <div class="eyebrow">${orderDate()}</div>
         <h1>Review Order</h1>
-        <p class="lede">${plural(t.lines.length, "line")} · estimated ${rangeText(t.lo, t.hi)}${t.typed ? `, not counting ${plural(t.typed, "typed-in item")}` : ""}</p>
+        <p class="lede">${plural(t.lines.length, "line")}${t.hi ? ` · estimated ${rangeText(t.lo, t.hi)}${t.typed ? `, not counting ${plural(t.typed, "typed-in item")}` : ""}` : ""}</p>
       </div>
       <button class="btn ghost" type="button" data-act="back">Add More Items</button>
     </div>
@@ -704,11 +710,11 @@ function renderReview() {
     let body = `<ul class="lines">`, section = null;
     for (const l of t.lines) {
       const head = l.custom ? "Not on the form" : l.division;
-      if (head !== section) { body += `<li class="div eyebrow">${esc(head)}</li>`; section = head; }
+      if (head !== section) { if (head) body += `<li class="div eyebrow">${esc(head)}</li>`; section = head; }
       const title = l.custom ? l.custom.desc : titleCase(l.item.desc); // the sent order keeps the file's capitals
       const detail = l.custom
         ? `<b class="typed">Typed in</b>${l.custom.size ? " · " + esc(l.custom.size) : ""}`
-        : `${esc(l.item.size)} · ${l.item.bpc}pk · #${l.item.nbr}`;
+        : `${esc(l.item.size)}${l.item.bpc ? ` · ${l.item.bpc}pk` : ""} · #${l.item.nbr}`;
       const target = l.custom ? `data-custom="${esc(l.custom.id)}"` : `data-item="${l.item.nbr}"`;
       body += `<li><span class="q">${qtyText(l.q)}</span>
         <span class="d">${esc(title)}<small>${detail}</small></span>
@@ -718,7 +724,7 @@ function renderReview() {
     html += `<article class="ticket">
       ${body}
       <footer>
-        <div class="tot">${unitsText(t)} · estimated ${rangeText(t.lo, t.hi)}. Pricing is an estimate; your sales consultant will confirm final pricing.</div>
+        <div class="tot">${unitsText(t)}${t.hi ? ` · estimated ${rangeText(t.lo, t.hi)}. Pricing is an estimate; your sales consultant will confirm final pricing.` : ""}</div>
         <a class="btn" id="mailLink" href="#" data-send="email">Email Order</a>
         <a class="btn" id="smsLink" href="#" data-send="text">Text Order</a>
         <button class="btn ghost" type="button" data-act="copy">Copy Order</button>
@@ -818,7 +824,7 @@ function orderCsv() {
   for (const l of orderLines()) {
     rows.push(l.custom
       ? [date, acct, "NOT ON FORM", "", l.custom.desc, l.custom.size || "", "", l.q.c, l.q.b, notes]
-      : [date, acct, l.division, l.item.nbr, l.item.desc, l.item.size, l.item.bpc, l.q.c, l.q.b, notes]);
+      : [date, acct, l.division, l.item.nbr, l.item.desc, l.item.size, l.item.bpc ?? "", l.q.c, l.q.b, notes]);
   }
   return "\ufeff" + rows.map(r => r.map(cell).join(",")).join("\r\n");
 }
@@ -998,8 +1004,8 @@ function wire() {
   addEventListener("claude:export", e => e.detail.setRows("#list", view.rows.map(it => {
     const q = getQty(it.nbr);
     return {
-      "Item #": String(it.nbr), "Item": it.desc, "Size": it.size, "Pack": String(it.bpc), "Subcategory": it.sub,
-      "Est. btl price": rangeText(low(it.cost), high(it.cost)),
+      "Item #": String(it.nbr), "Item": it.desc, "Size": it.size, "Pack": String(it.bpc ?? ""), "Subcategory": it.sub,
+      "Est. btl price": it.cost != null ? rangeText(low(it.cost), high(it.cost)) : "",
       "Rank in subcategory": it.rank == null ? "" : `${it.rank} of ${it.of}`, "Order CS": String(q.c), "Order BTL": String(q.b)
     };
   })));
@@ -1014,10 +1020,15 @@ async function start(hot) {
     const items = raw.items.map(r => {
       const it = {};
       raw.columns.forEach((c, i) => it[c] = r[i]);
-      it.hay = [it.desc, it.brand, it.supplier, it.sub, it.cls, it.size, it.nbr].join(" ").toLowerCase();
+      it.hay = [it.desc, it.brand, it.group, it.supplier, it.sub, it.cls, it.size, it.nbr].join(" ").toLowerCase();
       return it;
     });
-    DATA = { divisions: raw.divisions, items, byNbr: new Map(items.map(it => [it.nbr, it])) };
+    DATA = { asOf: raw.asOf || "", divisions: raw.divisions, items, byNbr: new Map(items.map(it => [it.nbr, it])) };
+    for (const facet of OPTIONAL_FACETS) {
+      const used = items.some(it => it[facet[0]]);
+      if (used) FACETS.push(facet);
+      $(facet[0]).hidden = !used;
+    }
   } catch (err) {
     $("status").textContent = "The portfolio did not load. Check the connection and reload the page.";
     return;
@@ -1026,6 +1037,9 @@ async function start(hot) {
   if (saved && saved.cart) Object.assign(state, { cart: saved.cart, custom: saved.custom || [], account: saved.account || "", notes: saved.notes || "", division: saved.division || 0 });
   window.claude?.hot?.snapshot?.(() => state);
   $("division").innerHTML = DATA.divisions.map((d, i) => `<option value="${i}">${esc(d)}</option>`).join("");
+  $("divisionLabel").hidden = DATA.divisions.length === 1 && !DATA.divisions[0]; // the file has no division column
+  $("subline").textContent = [DATA.asOf ? `12 months through ${DATA.asOf}` : "", DATA.items.some(it => it.cost != null) ? "prices are estimates" : ""]
+    .filter(Boolean).join(" · ").replace(/^./, c => c.toUpperCase());
   $("status").hidden = true;
   ["top", "scroll"].forEach(id => $(id).hidden = false);
   wire();
