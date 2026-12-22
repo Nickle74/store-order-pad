@@ -18,6 +18,7 @@ Pushing to `main` is the deploy. It takes about a minute; check with `gh run lis
 - Sent order format: each account, then each division as a heading, then one line per item: `Item name - size - pack - #item number - quantity`. Typed-in items go in a `NOT ON FORM` block. No supplier names.
 - Item rows show cost, retail and cases against last year. Warehouse inventory is hidden for now (the data is still in `data.json`).
 - Layout is tuned for phones: short header, CS and BTL steppers stacked on the right of each row.
+- Shared with the general app by the owner's request: the Inter font, item names shown with one capital per word (trade abbreviations such as PET and 10PK stay in capitals; the sent order keeps the file's capitals), and the single sideways-scrolling filter row (In order, category, subcategory, supplier, brand, division, sort, with Clear). This app keeps its own green colors.
 - The in-progress order is saved in the browser's localStorage under `orderpad.v1`. Keep that key and its shape working when changing the app.
 - Everything in this repository and on the site is public.
 

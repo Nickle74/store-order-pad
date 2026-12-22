@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="claude:search" content="A phone and tablet order pad for a liquor store buyer. Pick a store, search or filter the items that store carries, set case and bottle quantities with steppers, add anything that is not on the form, then review the order by store and email, text or copy it. Shows bottle cost, retail, case sales against last year and warehouse stock for each item.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* Layout idea: a warehouse pick ticket. One scrolling column of item rows,
    condensed caps for item names, a fixed order strip at the bottom. */
@@ -23,8 +23,8 @@
   --flag-soft: #fbf0df;
   --up: #17734a;
   --down: #b03a28;
-  --display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
-  --body: "Barlow", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --display: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -86,7 +86,7 @@ button { cursor: pointer; }
 }
 .store-btn .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .store-btn .lbl { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
-.store-btn .name { font-family: var(--display); font-weight: 700; font-size: 18px; line-height: 1.1; text-transform: uppercase; overflow-wrap: anywhere; }
+.store-btn .name { font-family: var(--display); font-weight: 600; font-size: 16px; line-height: 1.1; text-transform: uppercase; overflow-wrap: anywhere; }
 .store-btn .addr { font-size: 12px; line-height: 1.25; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .store-btn .chev { font-size: 13px; font-weight: 600; white-space: nowrap; border-left: 1px solid color-mix(in srgb, var(--accent-ink) 35%, transparent); padding-left: 10px; }
 
@@ -104,13 +104,21 @@ button { cursor: pointer; }
 .chips::-webkit-scrollbar { display: none; }
 .chip {
   flex: none; height: 36px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 18px; background: var(--surface);
-  font-family: var(--display); font-weight: 600; font-size: 16px; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap;
+  font-family: var(--display); font-weight: 500; font-size: 14px; white-space: nowrap;
 }
 .chip small { font-family: var(--body); font-weight: 500; font-size: 12px; color: var(--muted); margin-left: 4px; }
 .chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .chip[aria-pressed="true"] small { color: inherit; opacity: .75; }
 .chip.order[aria-pressed="true"] { background: var(--flag); border-color: var(--flag); color: #fff; }
 .selects { display: flex; gap: 8px; align-items: center; }
+/* One row that scrolls sideways, so the filters cost a single line of height. */
+.selects.filters { overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; margin-right: -16px; padding-right: 16px; }
+.selects.filters::-webkit-scrollbar { display: none; }
+.selects.filters > * { flex: none; }
+.selects.filters select { flex: none; width: auto; max-width: 200px; }
+.selects.filters select.set { border-color: var(--ink); font-weight: 600; }
+.selects .chip { height: 40px; border-radius: 6px; }
+.clearfilters { height: 40px; padding: 0 4px; border: 0; background: transparent; color: var(--ink); font-size: 14px; font-weight: 500; text-decoration: underline; }
 .selects select { flex: 1; min-width: 0; height: 40px; padding: 0 8px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--surface); }
 .count { font-size: 13px; color: var(--muted); white-space: nowrap; }
 
@@ -122,7 +130,7 @@ button { cursor: pointer; }
   border-bottom: 1px solid var(--line); border-left: 4px solid transparent; background: var(--surface);
 }
 .row.has { border-left-color: var(--flag); background: var(--flag-soft); }
-.row h3 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 19px; line-height: 1.1; letter-spacing: .01em; overflow-wrap: anywhere; }
+.row h3 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; }
 .row .meta { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
 .row .meta b { color: var(--ink); font-weight: 600; }
 .facts { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 13.5px; }
@@ -132,7 +140,7 @@ button { cursor: pointer; }
 .trend.down { color: var(--down); }
 .qty { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
 .step { display: flex; align-items: center; gap: 6px; }
-.step label { font-family: var(--display); font-weight: 700; font-size: 14px; letter-spacing: .06em; width: 24px; }
+.step label { font-family: var(--display); font-weight: 600; font-size: 12px; letter-spacing: .04em; width: 24px; }
 .step .box { display: flex; border: 1.5px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
 .step button { width: 36px; height: 36px; border: 0; background: transparent; font-size: 22px; font-weight: 500; line-height: 1; }
 .step button:active { background: var(--line); }
@@ -148,11 +156,11 @@ button { cursor: pointer; }
 /* ---------- order strip ---------- */
 .bar { display: flex; gap: 12px; align-items: center; padding: 10px 16px; background: var(--surface); border-top: 2px solid var(--ink); }
 .bar .sum { flex: 1; min-width: 0; }
-.bar .big { font-family: var(--display); font-weight: 700; font-size: 22px; line-height: 1.1; text-transform: uppercase; }
+.bar .big { font-family: var(--display); font-weight: 600; font-size: 18px; line-height: 1.15; }
 .bar .sub { font-size: 13px; color: var(--muted); }
 .btn {
   min-height: 46px; padding: 0 18px; border-radius: 6px; border: 1.5px solid var(--accent); background: var(--accent); color: var(--accent-ink);
-  font-family: var(--display); font-weight: 700; font-size: 19px; letter-spacing: .04em; text-transform: uppercase;
+  font-family: var(--display); font-weight: 600; font-size: 15px;
   display: inline-flex; align-items: center; justify-content: center; text-decoration: none; text-align: center;
 }
 .btn.ghost { background: transparent; color: var(--accent); }
@@ -161,7 +169,7 @@ button { cursor: pointer; }
 
 /* ---------- review ---------- */
 .review { padding: 14px 16px 32px; display: flex; flex-direction: column; gap: 16px; }
-.review h1 { margin: 0; font-family: var(--display); font-weight: 700; font-size: 30px; text-transform: uppercase; line-height: 1; }
+.review h1 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 26px; line-height: 1.1; }
 .review .lede { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
 .headrow { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
 .field { display: flex; flex-direction: column; gap: 4px; }
@@ -169,15 +177,15 @@ button { cursor: pointer; }
 .field textarea { min-height: 64px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--surface); resize: vertical; }
 .ticket { background: var(--surface); border: 1.5px solid var(--line); border-top: 5px solid var(--accent); border-radius: 6px; }
 .ticket header { padding: 12px 14px; border-bottom: 1px dashed var(--line); }
-.ticket h2 { margin: 0; font-family: var(--display); font-weight: 700; font-size: 24px; text-transform: uppercase; line-height: 1.05; }
+.ticket h2 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 20px; line-height: 1.05; }
 .ticket .rep { margin: 3px 0 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
 .ticket .rep.missing { color: var(--down); }
-.ticket h3 { margin: 0; padding: 10px 14px 4px; font-family: var(--display); font-weight: 600; font-size: 18px; text-transform: uppercase; }
+.ticket h3 { margin: 0; padding: 10px 14px 4px; font-family: var(--display); font-weight: 600; font-size: 15px; }
 .ticket h3 small { display: block; font-family: var(--body); font-weight: 400; font-size: 13px; color: var(--muted); text-transform: none; }
 .lines { margin: 0; padding: 0 14px 8px; list-style: none; }
 .lines li { display: flex; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); }
-.lines li.div { border-top: 0; padding: 10px 0 2px; font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
-.lines .q { flex: none; width: 92px; font-family: var(--display); font-weight: 700; font-size: 19px; color: var(--flag); }
+.lines li.div { border-top: 0; padding: 10px 0 2px; font-family: var(--display); font-weight: 600; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.lines .q { flex: none; width: 92px; font-family: var(--display); font-weight: 600; font-size: 15px; color: var(--flag); }
 .lines .d { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .lines .d small { display: block; color: var(--muted); font-size: 13px; }
 .lines .x { flex: none; width: 36px; height: 36px; border: 1.5px solid var(--line); border-radius: 6px; background: transparent; font-size: 18px; line-height: 1; align-self: center; }
@@ -194,15 +202,15 @@ button { cursor: pointer; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .err { margin: 0; color: var(--down); font-weight: 600; font-size: 14px; }
 .typed { color: var(--flag); font-weight: 600; }
-.typedqty { font-family: var(--display); font-weight: 700; font-size: 20px; color: var(--flag); align-self: center; }
-.btn.small { min-height: 40px; font-size: 16px; padding: 0 12px; }
+.typedqty { font-family: var(--display); font-weight: 600; font-size: 16px; color: var(--flag); align-self: center; }
+.btn.small { min-height: 40px; font-size: 14px; padding: 0 12px; }
 
 /* ---------- store picker ---------- */
 .sheet { position: fixed; inset: 0; z-index: 10; background: var(--paper); display: flex; flex-direction: column; }
 .sheet .inner { max-width: 900px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .sheet .hd { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--line); }
 .sheet .hd .r { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.sheet h1 { margin: 0; font-family: var(--display); font-weight: 700; font-size: 28px; text-transform: uppercase; }
+.sheet h1 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 24px; }
 .stores { flex: 1; min-height: 0; overflow-y: auto; }
 .stores button {
   width: 100%; text-align: left; padding: 12px 16px; border: 0; border-bottom: 1px solid var(--line); background: var(--surface);
@@ -210,7 +218,7 @@ button { cursor: pointer; }
 }
 .stores button[aria-current="true"] { border-left: 5px solid var(--accent); padding-left: 11px; }
 .stores .t { flex: 1; min-width: 0; }
-.stores .n { font-family: var(--display); font-weight: 600; font-size: 20px; line-height: 1.1; text-transform: uppercase; overflow-wrap: anywhere; }
+.stores .n { font-family: var(--display); font-weight: 600; font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; }
 .stores .a { font-size: 14px; color: var(--muted); }
 .badge { flex: none; background: var(--flag); color: #fff; border-radius: 12px; padding: 3px 10px; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .status { padding: 40px 16px; text-align: center; color: var(--muted); }
@@ -239,9 +247,14 @@ button { cursor: pointer; }
       <input class="search" id="search" type="text" inputmode="search" placeholder="Search item, brand, supplier or item number" autocomplete="off" enterkeyhint="search" aria-label="Search items">
       <button class="clear" id="searchClear" type="button" aria-label="Clear search" hidden>&times;</button>
     </div>
-    <div class="chips" id="chips" role="group" aria-label="Filter by type"></div>
-    <div class="selects">
-      <select id="division" aria-label="Division"></select>
+    <div class="selects filters" id="filters" role="group" aria-label="Filters">
+      <button class="clearfilters" id="clearFilters" type="button" hidden>Clear</button>
+      <button class="chip order" id="inOrderBtn" type="button" aria-pressed="false">In order <small id="inOrderN">0</small></button>
+      <select id="f-cls" aria-label="Category"></select>
+      <select id="f-sub" aria-label="Subcategory"></select>
+      <select id="f-supplier" aria-label="Supplier"></select>
+      <select id="f-brand" aria-label="Brand"></select>
+      <select id="f-div" aria-label="Division"></select>
       <select id="sort" aria-label="Sort">
         <option value="top">Top sellers first</option>
         <option value="az">A to Z</option>
@@ -324,7 +337,19 @@ let DATA = null;
 // state.cart[storeNbr][itemNbr] = { c: cases, b: bottles }
 // state.custom[storeNbr] = [{ id, desc, size, c, b }] for items the buyer typed in because they are not on the form
 const state = { store: null, cart: {}, custom: {}, notes: "" };
-const view = { mode: "browse", q: "", cls: "", div: "", sort: "top", rows: [], shown: 0, storeRows: [] };
+// cls, sub, supplier, brand and div are the dropdown filters ("" = all); inOrder shows only what is on this store's order.
+const view = { mode: "browse", q: "", cls: "", sub: "", supplier: "", brand: "", div: "", inOrder: false, sort: "top", rows: [], shown: 0, storeRows: [] };
+// [filter, item column, plural for the "All ..." option]. Division is stored as an index into DATA.divisions.
+const FACETS = [["cls", I.cls, "categories"], ["sub", I.sub, "subcategories"], ["supplier", I.supplier, "suppliers"], ["brand", I.brand, "brands"], ["div", I.div, "divisions"]];
+const facetLabel = (facet, v) => facet === "div" ? DATA.divisions[v] : titleCase(v);
+
+// Item names and filter values arrive in capitals; show them with one capital per word.
+function titleCase(s) {
+  return String(s).toLowerCase().replace(/(^|[\s\-\/(.&])([a-z])/g, (m, a, b) => a + b.toUpperCase())
+    // Trade abbreviations read wrong in mixed case, so they stay in capitals.
+    .replace(/\b(pet|sb|vs|vsop|xo|rtd|vap|usa|tx)\b/gi, m => m.toUpperCase())
+    .replace(/(\d)(pk|ml|l|p|z)\b/gi, (m, d, u) => d + u.toUpperCase());
+}
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -396,40 +421,41 @@ function selectStore(storeNbr) {
       hay: [it[I.desc], it[I.brand], it[I.supplier], it[I.sub], it[I.cls], it[I.size], it[I.nbr]].join(" ").toLowerCase()
     };
   });
-  view.cls = ""; view.div = "";
+  FACETS.forEach(([f]) => view[f] = ""); view.inOrder = false;
   buildFilters();
   applyFilters();
 }
 
+// Each dropdown lists only the values still possible given the others, so no choice leads to an empty list.
 function buildFilters() {
-  const counts = new Map();
-  const divs = new Set();
-  for (const r of view.storeRows) {
-    counts.set(r.it[I.cls], (counts.get(r.it[I.cls]) || 0) + 1);
-    divs.add(r.it[I.div]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const [facet, col, plural] of FACETS) {
+      const counts = new Map();
+      for (const r of view.storeRows) {
+        if (FACETS.every(([f, c]) => f === facet || view[f] === "" || String(r.it[c]) === view[f])) counts.set(r.it[col], (counts.get(r.it[col]) || 0) + 1);
+      }
+      if (view[facet] !== "" && ![...counts.keys()].some(v => String(v) === view[facet])) { view[facet] = ""; changed = true; }
+      const el = $("f-" + facet);
+      el.innerHTML = `<option value="">All ${plural}</option>` +
+        [...counts.keys()].sort((a, b) => facetLabel(facet, a).localeCompare(facetLabel(facet, b)))
+          .map(v => `<option value="${esc(v)}">${esc(facetLabel(facet, v))} (${counts.get(v)})</option>`).join("");
+      el.value = view[facet];
+      el.classList.toggle("set", view[facet] !== ""); // outlined, so a filter scrolled out of sight still shows as on
+    }
   }
-  const inOrder = storeLineCount(state.store);
-  const chips = [
-    `<button class="chip" type="button" data-cls="" aria-pressed="${view.cls === ""}">All <small>${view.storeRows.length}</small></button>`,
-    `<button class="chip order" type="button" data-cls="__order" aria-pressed="${view.cls === "__order"}">In this order <small id="inOrderN">${inOrder}</small></button>`
-  ];
-  [...counts.entries()].sort((a, b) => b[1] - a[1]).forEach(([c, n]) => {
-    chips.push(`<button class="chip" type="button" data-cls="${esc(c)}" aria-pressed="${view.cls === c}">${esc(c)} <small>${n}</small></button>`);
-  });
-  $("chips").innerHTML = chips.join("");
-  $("division").innerHTML = `<option value="">All divisions</option>` +
-    [...divs].sort((a, b) => DATA.divisions[a].localeCompare(DATA.divisions[b]))
-      .map(d => `<option value="${d}">${esc(DATA.divisions[d])}</option>`).join("");
-  $("division").value = view.div;
+  $("clearFilters").hidden = !FACETS.some(([f]) => view[f] !== "");
+  $("inOrderBtn").setAttribute("aria-pressed", String(view.inOrder));
+  $("inOrderN").textContent = storeLineCount(state.store);
 }
 
 function applyFilters() {
   const tokens = view.q.toLowerCase().split(/\s+/).filter(Boolean);
   const cart = state.cart[state.store] || {};
   let rows = view.storeRows.filter(r => {
-    if (view.cls === "__order") { if (!cart[r.it[I.nbr]]) return false; }
-    else if (view.cls && r.it[I.cls] !== view.cls) return false;
-    if (view.div !== "" && r.it[I.div] !== Number(view.div)) return false;
+    if (view.inOrder && !cart[r.it[I.nbr]]) return false;
+    if (FACETS.some(([f, c]) => view[f] !== "" && String(r.it[c]) !== view[f])) return false;
     return tokens.every(t => r.hay.includes(t));
   });
   const byName = (a, b) => a.it[I.desc].localeCompare(b.it[I.desc]) || a.it[I.nbr] - b.it[I.nbr];
@@ -439,7 +465,7 @@ function applyFilters() {
   else rows.sort((a, b) => b.diff - a.diff || byName(a, b));
   view.rows = rows;
   view.shown = 0;
-  const typed = view.cls === "__order" ? (state.custom[state.store] || []) : [];
+  const typed = view.inOrder ? (state.custom[state.store] || []) : [];
   $("list").innerHTML = typed.map(customRowHtml).join("") +
     (rows.length || typed.length ? "" : `<div class="empty">No items match. Clear the search, pick a different filter, or add the item yourself below.</div>`);
   $("count").textContent = plural(rows.length, "item");
@@ -468,7 +494,7 @@ function rowHtml(r) {
   else trend = `<span>even</span>`;
   return `<article class="row${q.c || q.b ? " has" : ""}" data-item="${it[I.nbr]}">
     <div>
-      <h3>${esc(it[I.desc])}</h3>
+      <h3>${esc(titleCase(it[I.desc]))}</h3>
       <p class="meta"><b>${esc(it[I.size])}</b> · ${it[I.bpc]}/cs · #${it[I.nbr]} · ${esc(DATA.divisions[it[I.div]])}</p>
       <ul class="facts">
         <li>${money(r.cost)} <span>btl</span> · ${money(r.cost * it[I.bpc])} <span>cs</span></li>
@@ -592,7 +618,7 @@ function renderReview() {
       for (const l of s.lines) {
         const head = l.custom ? "Not on the form" : l.division;
         if (head !== section) { body += `<li class="div">${esc(head)}</li>`; section = head; }
-        const title = l.custom ? l.custom.desc : l.item[I.desc];
+        const title = l.custom ? l.custom.desc : titleCase(l.item[I.desc]); // the sent order keeps the file's capitals
         const detail = l.custom
           ? `<b class="typed">Not on the form</b>${l.custom.size ? " · " + esc(l.custom.size) : ""}`
           : `${esc(l.item[I.size])} · ${l.item[I.bpc]}pk · #${l.item[I.nbr]}`;
@@ -685,7 +711,7 @@ function submitAdd(e) {
   if (view.mode === "review") renderReview();
   else {
     // Show the buyer where the typed-in item went.
-    view.cls = "__order"; view.q = ""; $("search").value = ""; $("searchClear").hidden = true;
+    FACETS.forEach(([f]) => view[f] = ""); view.inOrder = true; view.q = ""; $("search").value = ""; $("searchClear").hidden = true;
     buildFilters(); applyFilters(); updateBar();
   }
 }
@@ -718,14 +744,9 @@ function wire() {
     clearTimeout(t);
     t = setTimeout(() => { view.q = e.target.value; applyFilters(); }, 120);
   });
-  $("chips").addEventListener("click", e => {
-    const b = e.target.closest(".chip");
-    if (!b) return;
-    view.cls = b.dataset.cls;
-    $("chips").querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", String(c === b)));
-    applyFilters();
-  });
-  $("division").addEventListener("change", e => { view.div = e.target.value; applyFilters(); });
+  FACETS.forEach(([facet]) => $("f-" + facet).addEventListener("change", e => { view[facet] = e.target.value; buildFilters(); applyFilters(); }));
+  $("clearFilters").addEventListener("click", () => { FACETS.forEach(([f]) => view[f] = ""); buildFilters(); applyFilters(); });
+  $("inOrderBtn").addEventListener("click", () => { view.inOrder = !view.inOrder; buildFilters(); applyFilters(); });
   $("sort").addEventListener("change", e => { view.sort = e.target.value; applyFilters(); });
 
   $("list").addEventListener("click", e => {
