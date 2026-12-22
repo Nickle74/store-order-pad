@@ -475,7 +475,10 @@ function buildFilters() {
   $("inOrderN").textContent = lineCount();
 }
 function titleCase(s) {
-  return s.toLowerCase().replace(/(^|[\s\-\/])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+  return s.toLowerCase().replace(/(^|[\s\-\/(.&])([a-z])/g, (m, a, b) => a + b.toUpperCase())
+    // Trade abbreviations read wrong in mixed case, so they stay in capitals.
+    .replace(/\b(pet|sb|vs|vsop|xo|rtd|vap|usa|tx)\b/gi, m => m.toUpperCase())
+    .replace(/(\d)(pk|ml|l|p|z)\b/gi, (m, d, u) => d + u.toUpperCase());
 }
 
 function applyFilters() {
@@ -527,7 +530,7 @@ function rowHtml(it) {
     : `<span class="rank${it.rank <= 3 ? " top" : ""}">#${it.rank} of ${it.of}</span> <span>in ${esc(titleCase(it.sub))}</span>`;
   return `<article class="row${q.c || q.b ? " has" : ""}" data-item="${it.nbr}">
     <div>
-      <h3>${esc(it.desc)}</h3>
+      <h3>${esc(titleCase(it.desc))}</h3>
       <p class="meta">${esc(it.size)} · ${it.bpc}pk · #${it.nbr}</p>
       <ul class="facts">
         <li><span>Est.</span> <b class="price">${rangeText(low(it.cost), high(it.cost))}</b> <span>btl</span> · ${rangeText(low(it.cost) * it.bpc, high(it.cost) * it.bpc)} <span>cs</span></li>
@@ -635,7 +638,7 @@ function renderReview() {
     for (const l of t.lines) {
       const head = l.custom ? "Not on the form" : l.division;
       if (head !== section) { body += `<li class="div eyebrow">${esc(head)}</li>`; section = head; }
-      const title = l.custom ? l.custom.desc : l.item.desc;
+      const title = l.custom ? l.custom.desc : titleCase(l.item.desc); // the sent order keeps the file's capitals
       const detail = l.custom
         ? `<b class="typed">Typed in</b>${l.custom.size ? " · " + esc(l.custom.size) : ""}`
         : `${esc(l.item.size)} · ${l.item.bpc}pk · #${l.item.nbr}`;
