@@ -19,6 +19,8 @@ Pushing to `main` is the deploy. It takes about a minute; check with `gh run lis
 - Item rows show cost, retail and cases against last year. Warehouse inventory is hidden for now (the data is still in `data.json`).
 - Layout is tuned for phones: short header, CS and BTL steppers stacked on the right of each row.
 - Shared with the general app by the owner's request: the Inter font, item names shown with one capital per word (trade abbreviations such as PET and 10PK stay in capitals; the sent order keeps the file's capitals), and the single sideways-scrolling filter row (In order, category, subcategory, supplier, brand, division, sort, with Clear). This app keeps its own green colors.
+- Both apps also have, kept on the device only: starred "My usuals" (a filter beside In order), "Past orders" (an order is saved whenever it is emailed, texted, copied or downloaded; "Order this again" reloads it), a case-break hint that offers to turn full cases of bottles into cases, and an "Order file" button that shares or downloads the order as a CSV. Storage keys: `orderpad.favs.v1` and `orderpad.history.v1` here, `orderpad.general.favs.v1` and `orderpad.general.history.v1` in the general app. Keep them readable when changing the apps.
+- `sw.js` at the site root is a service worker for both apps: network first with a saved copy as fallback, so the apps open with no signal after one visit. Because it is network first, a normal push still reaches users.
 - The in-progress order is saved in the browser's localStorage under `orderpad.v1`. Keep that key and its shape working when changing the app.
 - Everything in this repository and on the site is public.
 

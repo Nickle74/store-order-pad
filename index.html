@@ -205,6 +205,24 @@ button { cursor: pointer; }
 .typedqty { font-family: var(--display); font-weight: 600; font-size: 16px; color: var(--flag); align-self: center; }
 .btn.small { min-height: 40px; font-size: 14px; padding: 0 12px; }
 
+/* ---------- usuals star, case-break hint, past orders ---------- */
+.titleline { display: flex; gap: 6px; align-items: flex-start; }
+.titleline h3 { flex: 1; min-width: 0; }
+.star { flex: none; width: 30px; height: 30px; margin: -5px 0 0 -7px; padding: 0; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; }
+.star svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.star[aria-pressed="true"] { color: var(--flag); }
+.star[aria-pressed="true"] svg { fill: currentColor; }
+.breakhint { border: 1.5px solid var(--accent); background: var(--surface); color: var(--ink); border-radius: 6px; min-height: 30px; padding: 0 8px; font-size: 12.5px; font-weight: 600; }
+.notice { margin: 0; padding: 10px 16px; background: var(--flag-soft); border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.sentnote { flex: 1 1 100%; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0; padding: 10px 12px; border-radius: 6px; background: var(--paper); border: 1.5px solid var(--line); font-size: 13.5px; }
+.hist { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 24px; display: flex; flex-direction: column; gap: 10px; }
+.histcard { background: var(--surface); border: 1.5px solid var(--line); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.histcard h2 { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.histcard p { margin: 0; font-size: 13px; color: var(--muted); }
+.histcard pre { margin: 6px 0 0; padding: 10px; border-radius: 6px; background: var(--paper); font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.histcard summary { font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.histcard .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+
 /* ---------- store picker ---------- */
 .sheet { position: fixed; inset: 0; z-index: 10; background: var(--paper); display: flex; flex-direction: column; }
 .sheet .inner { max-width: 900px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; min-height: 0; flex: 1; }
@@ -250,6 +268,7 @@ button { cursor: pointer; }
     <div class="selects filters" id="filters" role="group" aria-label="Filters">
       <button class="clearfilters" id="clearFilters" type="button" hidden>Clear</button>
       <button class="chip order" id="inOrderBtn" type="button" aria-pressed="false">In order <small id="inOrderN">0</small></button>
+      <button class="chip order" id="favBtn" type="button" aria-pressed="false">My usuals <small id="favN">0</small></button>
       <select id="f-cls" aria-label="Category"></select>
       <select id="f-sub" aria-label="Subcategory"></select>
       <select id="f-supplier" aria-label="Supplier"></select>
@@ -291,6 +310,18 @@ button { cursor: pointer; }
       <input class="search" id="storeSearch" type="search" placeholder="Search by name, street or customer number" autocomplete="off" aria-label="Search stores">
     </div>
     <div class="stores" id="stores"></div>
+  </div>
+</div>
+
+<div class="sheet" id="histSheet" role="dialog" aria-modal="true" aria-labelledby="histTitle" hidden>
+  <div class="inner">
+    <div class="hd">
+      <div class="r">
+        <h1 id="histTitle">Past orders</h1>
+        <button class="btn ghost" id="histClose" type="button">Close</button>
+      </div>
+    </div>
+    <div class="hist" id="histList" style="padding-top: 12px"></div>
   </div>
 </div>
 
@@ -338,7 +369,7 @@ let DATA = null;
 // state.custom[storeNbr] = [{ id, desc, size, c, b }] for items the buyer typed in because they are not on the form
 const state = { store: null, cart: {}, custom: {}, notes: "" };
 // cls, sub, supplier, brand and div are the dropdown filters ("" = all); inOrder shows only what is on this store's order.
-const view = { mode: "browse", q: "", cls: "", sub: "", supplier: "", brand: "", div: "", inOrder: false, sort: "top", rows: [], shown: 0, storeRows: [] };
+const view = { mode: "browse", q: "", cls: "", sub: "", supplier: "", brand: "", div: "", inOrder: false, favOnly: false, notice: "", sort: "top", rows: [], shown: 0, storeRows: [] };
 // [filter, item column, plural for the "All ..." option]. Division is stored as an index into DATA.divisions.
 const FACETS = [["cls", I.cls, "categories"], ["sub", I.sub, "subcategories"], ["supplier", I.supplier, "suppliers"], ["brand", I.brand, "brands"], ["div", I.div, "divisions"]];
 const facetLabel = (facet, v) => facet === "div" ? DATA.divisions[v] : titleCase(v);
@@ -357,6 +388,16 @@ const money = n => "$" + Number(n).toLocaleString("en-US", { minimumFractionDigi
 const money0 = n => "$" + Math.round(n).toLocaleString("en-US");
 const num = n => Number(n).toLocaleString("en-US", { maximumFractionDigits: 1 });
 const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+
+/* ---------- usuals and past orders: kept on this device, apart from the order in progress ---------- */
+const FAV_KEY = "orderpad.favs.v1";      // { itemNbr: 1 }, shared by every store
+const HIST_KEY = "orderpad.history.v1";  // newest first: [{ id, at, title, text, lines, units, snap: { cart, custom } }]
+const HIST_MAX = 30;
+function loadJSON(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch (e) { return fallback; } }
+function saveJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage unavailable */ } }
+let favs = loadJSON(FAV_KEY, {});
+const pastOrders = () => loadJSON(HIST_KEY, []);
+const STAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>';
 
 /* ---------- saving ---------- */
 function save() {
@@ -447,6 +488,8 @@ function buildFilters() {
   }
   $("clearFilters").hidden = !FACETS.some(([f]) => view[f] !== "");
   $("inOrderBtn").setAttribute("aria-pressed", String(view.inOrder));
+  $("favBtn").setAttribute("aria-pressed", String(view.favOnly));
+  $("favN").textContent = Object.keys(favs).length;
   $("inOrderN").textContent = storeLineCount(state.store);
 }
 
@@ -455,6 +498,7 @@ function applyFilters() {
   const cart = state.cart[state.store] || {};
   let rows = view.storeRows.filter(r => {
     if (view.inOrder && !cart[r.it[I.nbr]]) return false;
+    if (view.favOnly && !favs[r.it[I.nbr]]) return false;
     if (FACETS.some(([f, c]) => view[f] !== "" && String(r.it[c]) !== view[f])) return false;
     return tokens.every(t => r.hay.includes(t));
   });
@@ -466,8 +510,12 @@ function applyFilters() {
   view.rows = rows;
   view.shown = 0;
   const typed = view.inOrder ? (state.custom[state.store] || []) : [];
-  $("list").innerHTML = typed.map(customRowHtml).join("") +
-    (rows.length || typed.length ? "" : `<div class="empty">No items match. Clear the search, pick a different filter, or add the item yourself below.</div>`);
+  const none = view.favOnly && !Object.keys(favs).length
+    ? "You have no usuals yet. Tap the star beside an item to add it here."
+    : "No items match. Clear the search, pick a different filter, or add the item yourself below.";
+  $("list").innerHTML = (view.notice ? `<p class="notice">${esc(view.notice)}</p>` : "") + typed.map(customRowHtml).join("") +
+    (rows.length || typed.length ? "" : `<div class="empty">${none}</div>`);
+  view.notice = "";
   $("count").textContent = plural(rows.length, "item");
   $("scroll").scrollTop = 0;
   showMore();
@@ -494,7 +542,10 @@ function rowHtml(r) {
   else trend = `<span>even</span>`;
   return `<article class="row${q.c || q.b ? " has" : ""}" data-item="${it[I.nbr]}">
     <div>
-      <h3>${esc(titleCase(it[I.desc]))}</h3>
+      <div class="titleline">
+        <button class="star" type="button" data-fav aria-pressed="${!!favs[it[I.nbr]]}" aria-label="My usual: ${esc(titleCase(it[I.desc]))}">${STAR_SVG}</button>
+        <h3>${esc(titleCase(it[I.desc]))}</h3>
+      </div>
       <p class="meta"><b>${esc(it[I.size])}</b> · ${it[I.bpc]}/cs · #${it[I.nbr]} · ${esc(DATA.divisions[it[I.div]])}</p>
       <ul class="facts">
         <li>${money(r.cost)} <span>btl</span> · ${money(r.cost * it[I.bpc])} <span>cs</span></li>
@@ -502,8 +553,15 @@ function rowHtml(r) {
         <li><span>Cases</span> ${num(r.cases)} <span>vs</span> ${num(r.ly)} <span>LY</span> ${trend}</li>
       </ul>
     </div>
-    <div class="qty">${stepper("c", "CS", q.c, it[I.nbr])}${stepper("b", "BTL", q.b, it[I.nbr])}</div>
+    <div class="qty">${stepper("c", "CS", q.c, it[I.nbr])}${stepper("b", "BTL", q.b, it[I.nbr])}
+      <button class="breakhint" type="button" data-break${caseBreak(q, it[I.bpc]) ? "" : " hidden"}>${caseBreak(q, it[I.bpc])?.label ?? ""}</button></div>
   </article>`;
+}
+// Bottles that add up to full cases: offer to move them to the case line, so the order has no odd bottle counts.
+function caseBreak(q, bpc) {
+  if (bpc < 2 || q.b < bpc) return null;
+  const c = q.c + Math.floor(q.b / bpc), b = q.b % bpc;
+  return { c, b, label: `Make it ${c} CS${b ? ` + ${b} BTL` : ""}` };
 }
 
 function customRowHtml(x) {
@@ -533,6 +591,12 @@ function updateRow(rowEl) {
     if (document.activeElement !== inp) inp.value = v || "";
     inp.closest(".step").classList.toggle("on", !!v);
   });
+  const hint = rowEl.querySelector(".breakhint"), item = DATA.itemByNbr.get(Number(itemNbr));
+  if (hint && item) {
+    const brk = caseBreak(q, item[I.bpc]);
+    hint.hidden = !brk;
+    hint.textContent = brk ? brk.label : "";
+  }
 }
 
 function updateBar() {
@@ -547,7 +611,11 @@ function updateBar() {
     $("barBig").textContent = [cases ? cases + " cs" : "", btls ? btls + " btl" : ""].filter(Boolean).join(" + ");
     $("barSub").textContent = `${plural(lines.length, "line")} · ${plural(stores, "store")} · about ${money0(total)}`;
   }
-  $("reviewBtn").disabled = !lines.length;
+  // With nothing on the order, the button opens past orders instead (when there are any).
+  const hist = !lines.length && pastOrders().length > 0;
+  $("reviewBtn").textContent = hist ? "Past orders" : "Review order";
+  $("reviewBtn").dataset.mode = hist ? "hist" : "review";
+  $("reviewBtn").disabled = !lines.length && !hist;
   const n = $("inOrderN");
   if (n) n.textContent = storeLineCount(state.store);
 }
@@ -636,14 +704,18 @@ function renderReview() {
       ${body}
       <footer>
         <div class="tot">${[cs ? cs + " cs" : "", bt ? bt + " btl" : ""].filter(Boolean).join(" + ")} · ${plural(stores.size, "store")} · about ${money0(total)}</div>
-        <a class="btn" href="${esc(mail)}">Email order</a>
-        <a class="btn" href="${esc(`sms:?&body=${bodyEnc}`)}">Text order</a>
+        <a class="btn" href="${esc(mail)}" data-send="email">Email order</a>
+        <a class="btn" href="${esc(`sms:?&body=${bodyEnc}`)}" data-send="text">Text order</a>
         <button class="btn ghost" type="button" data-act="copy">Copy order</button>
-        <p class="hint">Email and Text open a draft with the order already filled in. Add who it goes to, then send.${mail.length > 1900 ? " This order is long and some apps cut long drafts, so check it or use Copy and paste it in." : ""}</p>
+        <button class="btn ghost" type="button" data-act="file">Order file</button>
+        <p class="sentnote" id="sentNote" hidden><span>Saved to Past orders on this device. Once it is sent, clear the pad for the next one.</span>
+          <button class="btn small" type="button" data-act="new">Start a new order</button></p>
+        <p class="hint">Email and Text open a draft with the order already filled in. Add who it goes to, then send. Order file is a spreadsheet of the same order for the rep to import.${mail.length > 1900 ? " This order is long and some apps cut long drafts, so check it or use Copy and paste it in." : ""}</p>
       </footer>
     </article>`;
   }
   html += `<div class="endrow"><button class="btn ghost" type="button" data-act="add">Add an item that is not on the form</button>
+    ${pastOrders().length ? `<button class="btn ghost" type="button" data-act="hist">Past orders</button>` : ""}
     ${stores.size ? `<button class="btn warn" type="button" data-act="clear">Clear the whole order</button>` : ""}</div>`;
   $("review").innerHTML = html;
 }
@@ -678,6 +750,100 @@ function renderStores() {
 }
 function openSheet() { $("storeSearch").value = ""; renderStores(); $("sheet").hidden = false; }
 function closeSheet() { $("sheet").hidden = true; $("storeBtn").focus(); }
+
+/* ---------- past orders ---------- */
+// Called whenever the order leaves the app (email, text, copy, file). The same order sent twice is stored once.
+function recordSent() {
+  const lines = orderLines();
+  if (!lines.length) return;
+  const text = orderText(), list = pastOrders();
+  if (!(list[0] && list[0].text === text)) {
+    const names = [...new Set(lines.map(l => l.store[S.name]))];
+    const cs = lines.reduce((n, l) => n + l.q.c, 0), bt = lines.reduce((n, l) => n + l.q.b, 0);
+    list.unshift({
+      id: Date.now().toString(36), at: new Date().toISOString(),
+      title: names.slice(0, 2).map(titleCase).join(", ") + (names.length > 2 ? ` + ${names.length - 2} more` : ""),
+      text, lines: lines.length, units: [cs ? cs + " cs" : "", bt ? bt + " btl" : ""].filter(Boolean).join(" + "),
+      snap: JSON.parse(JSON.stringify({ cart: state.cart, custom: state.custom }))
+    });
+    saveJSON(HIST_KEY, list.slice(0, HIST_MAX));
+  }
+  const note = $("sentNote");
+  if (note) note.hidden = false;
+}
+function renderHistory() {
+  const list = pastOrders();
+  $("histList").innerHTML = list.length ? list.map(o => `<article class="histcard">
+      <h2>${esc(o.title)}</h2>
+      <p>${esc(new Date(o.at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))} · ${plural(o.lines, "line")} · ${esc(o.units)}</p>
+      <details><summary>Show the order</summary><pre>${esc(o.text)}</pre></details>
+      <div class="acts">
+        <button class="btn small" type="button" data-use="${esc(o.id)}">Order this again</button>
+        <button class="btn ghost small" type="button" data-del="${esc(o.id)}">Delete</button>
+      </div>
+    </article>`).join("") : `<div class="empty">No past orders on this device yet. An order is saved here when you email, text, copy or download it.</div>`;
+}
+function openHistory() { renderHistory(); $("histSheet").hidden = false; }
+// Loads a past order onto the pad, replacing what is there. Stores and items no longer on the form are left out.
+function reorder(id) {
+  const o = pastOrders().find(x => x.id === id);
+  if (!o) return;
+  const cart = {}, custom = {};
+  let dropped = 0, firstStore = null;
+  for (const [storeNbr, items] of Object.entries(o.snap.cart || {})) {
+    const si = DATA.stores.findIndex(st => String(st[S.nbr]) === storeNbr);
+    const onForm = si < 0 ? new Set() : new Set(DATA.lines[si].map(l => String(DATA.items[l[L.item]][I.nbr])));
+    for (const [nbr, q] of Object.entries(items)) {
+      if (!onForm.has(nbr)) { dropped++; continue; }
+      (cart[storeNbr] || (cart[storeNbr] = {}))[nbr] = { c: q.c || 0, b: q.b || 0 };
+      firstStore = firstStore ?? Number(storeNbr);
+    }
+  }
+  for (const [storeNbr, list] of Object.entries(o.snap.custom || {})) {
+    if (!DATA.stores.some(st => String(st[S.nbr]) === storeNbr)) { dropped += list.length; continue; }
+    custom[storeNbr] = list.map(x => ({ ...x }));
+    firstStore = firstStore ?? Number(storeNbr);
+  }
+  state.cart = cart; state.custom = custom; state.notes = "";
+  save();
+  $("histSheet").hidden = true;
+  view.q = ""; $("search").value = ""; $("searchClear").hidden = true;
+  selectStore(firstStore ?? state.store);
+  view.favOnly = false; view.inOrder = true;
+  const stores = new Set([...Object.keys(cart), ...Object.keys(custom)]).size;
+  view.notice = "Loaded your past order. Adjust the quantities, then review and send." +
+    (stores > 1 ? ` It covers ${stores} stores; use Change store to see the others.` : "") +
+    (dropped ? ` ${plural(dropped, "item")} from it ${dropped === 1 ? "is" : "are"} no longer on the form and ${dropped === 1 ? "was" : "were"} left out.` : "");
+  setMode("browse");
+}
+
+/* ---------- order file ---------- */
+function orderCsv() {
+  const cell = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+  const rows = [["Date", "Store", "Cust #", "Division", "Item #", "Item", "Size", "Pack", "CS", "BTL", "Notes"]];
+  const date = new Date().toLocaleDateString("en-US"), notes = state.notes.trim();
+  for (const s of groupByStore().values()) {
+    for (const l of s.lines) {
+      rows.push(l.custom
+        ? [date, s.store[S.name], s.store[S.nbr], "NOT ON FORM", "", l.custom.desc, l.custom.size || "", "", l.q.c, l.q.b, notes]
+        : [date, s.store[S.name], s.store[S.nbr], l.division, l.item[I.nbr], l.item[I.desc], l.item[I.size], l.item[I.bpc], l.q.c, l.q.b, notes]);
+    }
+  }
+  return "\ufeff" + rows.map(r => r.map(cell).join(",")).join("\r\n");
+}
+// On a phone this opens the share sheet with the file attached; elsewhere it downloads.
+async function sendOrderFile() {
+  const d = new Date(), stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const file = new File([orderCsv()], `order-${stamp}.csv`, { type: "text/csv" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: "Order" }); return; }
+    catch (err) { if (err.name === "AbortError") return; /* otherwise fall through to a download */ }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file); a.download = file.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
 
 /* ---------- add an item that is not on the form ---------- */
 function removeCustom(storeNbr, id) {
@@ -730,7 +896,7 @@ function wire() {
     setMode("browse");
   });
   document.addEventListener("keydown", e => { if (e.key !== "Escape") return;
-    if (!$("addSheet").hidden) closeAdd(); else if (!$("sheet").hidden) closeSheet(); });
+    if (!$("addSheet").hidden) closeAdd(); else if (!$("histSheet").hidden) $("histSheet").hidden = true; else if (!$("sheet").hidden) closeSheet(); });
 
   let t;
   $("searchClear").addEventListener("click", () => {
@@ -750,6 +916,23 @@ function wire() {
   $("sort").addEventListener("change", e => { view.sort = e.target.value; applyFilters(); });
 
   $("list").addEventListener("click", e => {
+    const star = e.target.closest("[data-fav]");
+    if (star) {
+      const nbr = star.closest(".row").dataset.item;
+      if (favs[nbr]) delete favs[nbr]; else favs[nbr] = 1;
+      saveJSON(FAV_KEY, favs);
+      star.setAttribute("aria-pressed", String(!!favs[nbr]));
+      $("favN").textContent = Object.keys(favs).length;
+      return;
+    }
+    const brk = e.target.closest("[data-break]");
+    if (brk) {
+      const row = brk.closest(".row"), nbr = row.dataset.item;
+      const to = caseBreak(getQty(state.store, nbr), DATA.itemByNbr.get(Number(nbr))[I.bpc]);
+      if (to) { setQty(state.store, nbr, "c", to.c); setQty(state.store, nbr, "b", to.b); }
+      updateRow(row); updateBar();
+      return;
+    }
     const b = e.target.closest("button[data-step]");
     if (!b) return;
     const row = b.closest(".row"), kind = b.dataset.kind;
@@ -771,7 +954,14 @@ function wire() {
   new IntersectionObserver(es => { if (es[0].isIntersecting && view.mode === "browse") showMore(); },
     { root: $("scroll"), rootMargin: "600px" }).observe($("more"));
 
-  $("reviewBtn").addEventListener("click", () => setMode("review"));
+  $("reviewBtn").addEventListener("click", e => e.currentTarget.dataset.mode === "hist" ? openHistory() : setMode("review"));
+  $("favBtn").addEventListener("click", () => { view.favOnly = !view.favOnly; buildFilters(); applyFilters(); });
+  $("histClose").addEventListener("click", () => { $("histSheet").hidden = true; });
+  $("histList").addEventListener("click", e => {
+    const use = e.target.closest("[data-use]"), del = e.target.closest("[data-del]");
+    if (use) reorder(use.dataset.use);
+    else if (del) { saveJSON(HIST_KEY, pastOrders().filter(o => o.id !== del.dataset.del)); renderHistory(); updateBar(); }
+  });
 
   $("addBtn").addEventListener("click", openAdd);
   $("addCancel").addEventListener("click", closeAdd);
@@ -788,10 +978,14 @@ function wire() {
     if (e.target.id === "notes") { state.notes = e.target.value; save(); }
   });
   $("review").addEventListener("click", async e => {
+    if (e.target.closest("[data-send]")) { recordSent(); return; } // the link itself opens the draft
     const b = e.target.closest("[data-act]");
     if (!b) return;
     const act = b.dataset.act;
     if (act === "back") setMode("browse");
+    else if (act === "hist") openHistory();
+    else if (act === "file") { recordSent(); await sendOrderFile(); }
+    else if (act === "new") { state.cart = {}; state.custom = {}; state.notes = ""; save(); view.inOrder = false; setMode("browse"); }
     else if (act === "remove") {
       if (b.dataset.custom) removeCustom(Number(b.dataset.store), b.dataset.custom);
       else {
@@ -807,6 +1001,7 @@ function wire() {
         setTimeout(() => { clearArmed = false; if (b.isConnected) b.textContent = "Clear the whole order"; }, 4000);
       } else { clearArmed = false; state.cart = {}; state.custom = {}; state.notes = ""; save(); setMode("browse"); }
     } else if (act === "copy") {
+      recordSent();
       const ticket = b.closest(".ticket");
       const text = orderText();
       const label = b.textContent;
@@ -844,6 +1039,7 @@ async function start(hot) {
     const res = await fetch("data.json");
     if (!res.ok) throw new Error(res.status);
     DATA = await res.json();
+    DATA.itemByNbr = new Map(DATA.items.map(it => [it[I.nbr], it]));
   } catch (err) {
     $("status").textContent = "The item list did not load. Check the connection and reload the page.";
     return;
@@ -856,6 +1052,10 @@ async function start(hot) {
   wire();
   selectStore(state.store ?? DATA.stores[0][S.nbr]);
   setMode("browse");
+  // Keeps a copy of the app and its data on the device, so it opens with no signal after the first visit.
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 </script>

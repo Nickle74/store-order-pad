@@ -30,7 +30,7 @@ jobs:
           file="$(ls -t data/*.xlsx | head -n 1)"
           echo "Using $file"
           python build_data.py "$file" _site/data.json
-          cp index.html _site/
+          cp index.html sw.js _site/
           # The general (all accounts) order pad ships with its data already built.
           mkdir -p _site/general
           cp general/index.html general/data.json _site/general/
