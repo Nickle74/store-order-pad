@@ -32,7 +32,7 @@ Build the data, serve the folder, and check at a 390px-wide viewport:
 
 A second app at https://nickle74.github.io/store-order-pad/general/ for any account. It uses the Airtable look from the public `design-md/airtable/DESIGN.md` (white canvas, near-black buttons, Inter in place of the licensed Haas font); those styles are the last block of its stylesheet, layered over the original layout rules. The header and the review ticket's title band are burgundy (`--header-bg`). Dark mode follows the phone's setting and can be switched with the round button in the header (saved in localStorage as `orderpad.theme`); every color goes through the tokens at the top of that block, with light values first and dark values after.
 
-- `general/index.html`: the app. No store picker; the buyer types the account on the review screen. Division is a dropdown.
+- `general/index.html`: the app. No store picker; the buyer types the account on the review screen. Division is a dropdown. Filters are four dropdowns (category, subcategory, supplier, brand) that narrow each other, plus an In Order toggle and a Clear button; the owner asked for dropdowns in place of the earlier chips.
 - `general/build_data.py`: turns the owner's `Order Pad.csv` (kept in their Google Drive "Order Form" folder, not in this repository) into `general/data.json`.
 - `general/data.json` is committed, because the CSV holds sales volumes the owner does not want public. It carries no volumes: only each item's rank by 9L cases within its subcategory, an overall popularity position, and the change against last year.
 - Prices show as an estimate range: bottle cost minus 10% to plus 10%, each rounded to the dollar.

@@ -97,6 +97,10 @@ button { cursor: pointer; }
 .chip[aria-pressed="true"] small { color: inherit; opacity: .8; }
 .chip.order[aria-pressed="true"] { background: var(--sg-red); border-color: var(--sg-red); }
 .selects { display: flex; gap: 8px; align-items: center; }
+.clearfilters { flex: none; height: 40px; padding: 0 4px; border: 0; background: transparent; color: var(--ink); font-size: 14px; font-weight: 500; text-decoration: underline; }
+.selects.grid { display: grid; grid-template-columns: 1fr 1fr; }
+.selects.grid select { width: 100%; }
+.selects .chip { height: 40px; border-radius: 6px; }
 .selects select { flex: 1; min-width: 0; height: 40px; padding: 0 8px; border: 1px solid var(--border-default); border-radius: var(--radius-md); background: #fff; font-size: 16px; }
 .count { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
 
@@ -309,9 +313,13 @@ input, select, textarea { font-size: 16px; }
       <input class="search" id="search" type="text" inputmode="search" placeholder="Search item, brand, supplier or item number" autocomplete="off" enterkeyhint="search" aria-label="Search items">
       <button class="clear" id="searchClear" type="button" aria-label="Clear search" hidden>&times;</button>
     </div>
-    <div class="chips" id="chips" role="group" aria-label="Filter by type"></div>
-    <div class="selects">
+    <div class="selects grid">
+      <select id="cls" aria-label="Category"></select>
       <select id="sub" aria-label="Subcategory"></select>
+      <select id="supplier" aria-label="Supplier"></select>
+      <select id="brand" aria-label="Brand"></select>
+    </div>
+    <div class="selects">
       <select id="sort" aria-label="Sort">
         <option value="vol">Top sellers first</option>
         <option value="rank">By subcategory, then rank</option>
@@ -319,7 +327,9 @@ input, select, textarea { font-size: 16px; }
         <option value="up">Biggest gain vs last year</option>
         <option value="down">Biggest drop vs last year</option>
       </select>
+      <button class="chip order" id="inOrderBtn" type="button" aria-pressed="false">In Order <small id="inOrderN">0</small></button>
       <span class="count" id="count"></span>
+      <button class="clearfilters" id="clearFilters" type="button" hidden>Clear</button>
     </div>
   </section>
 
@@ -378,7 +388,9 @@ const PRICE_SPREAD = 0.10; // estimated price is shown as cost minus 10% to cost
 let DATA = null;   // { divisions: [...], items: [{nbr, desc, size, bpc, brand, cls, sub, supplier, div, cost, rank, of, pop, chg}] }
 // state.cart[itemNbr] = { c: cases, b: bottles }; state.custom = [{ id, desc, size, c, b }] for typed-in items
 const state = { division: 0, cart: {}, custom: [], account: "", notes: "" };
-const view = { mode: "browse", q: "", cls: "", sub: "", sort: "vol", rows: [], shown: 0, pool: [] };
+// cls, sub, supplier and brand are the four dropdown filters ("" = all); inOrder shows only what is on the order.
+const view = { mode: "browse", q: "", cls: "", sub: "", supplier: "", brand: "", inOrder: false, sort: "vol", rows: [], shown: 0, pool: [] };
+const FACETS = [["cls", "categories"], ["sub", "subcategories"], ["supplier", "suppliers"], ["brand", "brands"]];
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -434,35 +446,30 @@ function selectDivision(div) {
   save();
   $("division").value = String(state.division);
   view.pool = DATA.items.filter(it => it.div === state.division);
-  view.cls = ""; view.sub = "";
+  FACETS.forEach(([f]) => view[f] = ""); view.inOrder = false;
   buildFilters();
   applyFilters();
 }
 
+// Each dropdown lists only the values still possible given the other three, so no choice leads to an empty list.
 function buildFilters() {
-  const counts = new Map();
-  for (const it of view.pool) counts.set(it.cls, (counts.get(it.cls) || 0) + 1);
-  const chips = [
-    `<button class="chip" type="button" data-cls="" aria-pressed="${view.cls === ""}">All <small>${view.pool.length}</small></button>`,
-    `<button class="chip order" type="button" data-cls="__order" aria-pressed="${view.cls === "__order"}">In This Order <small id="inOrderN">${lineCount()}</small></button>`
-  ];
-  [...counts.entries()].sort((a, b) => b[1] - a[1]).forEach(([c, n]) => {
-    chips.push(`<button class="chip" type="button" data-cls="${esc(c)}" aria-pressed="${view.cls === c}">${esc(titleCase(c))} <small>${n}</small></button>`);
-  });
-  $("chips").innerHTML = chips.join("");
-  buildSubs();
-}
-// Subcategories offered follow the type chip, so the list stays short.
-function buildSubs() {
-  const counts = new Map();
-  for (const it of view.pool) {
-    if (view.cls && view.cls !== "__order" && it.cls !== view.cls) continue;
-    counts.set(it.sub, (counts.get(it.sub) || 0) + 1);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const [facet, plural] of FACETS) {
+      const counts = new Map();
+      for (const it of view.pool) {
+        if (FACETS.every(([f]) => f === facet || !view[f] || it[f] === view[f])) counts.set(it[facet], (counts.get(it[facet]) || 0) + 1);
+      }
+      if (view[facet] && !counts.has(view[facet])) { view[facet] = ""; changed = true; }
+      $(facet).innerHTML = `<option value="">All ${plural}</option>` +
+        [...counts.keys()].sort().map(v => `<option value="${esc(v)}">${esc(titleCase(v))} (${counts.get(v)})</option>`).join("");
+      $(facet).value = view[facet];
+    }
   }
-  if (!counts.has(view.sub)) view.sub = "";
-  $("sub").innerHTML = `<option value="">All subcategories</option>` +
-    [...counts.keys()].sort().map(s => `<option value="${esc(s)}">${esc(titleCase(s))} (${counts.get(s)})</option>`).join("");
-  $("sub").value = view.sub;
+  $("clearFilters").hidden = !FACETS.some(([f]) => view[f]);
+  $("inOrderBtn").setAttribute("aria-pressed", String(view.inOrder));
+  $("inOrderN").textContent = lineCount();
 }
 function titleCase(s) {
   return s.toLowerCase().replace(/(^|[\s\-\/])([a-z])/g, (m, a, b) => a + b.toUpperCase());
@@ -471,9 +478,8 @@ function titleCase(s) {
 function applyFilters() {
   const tokens = view.q.toLowerCase().split(/\s+/).filter(Boolean);
   let rows = view.pool.filter(it => {
-    if (view.cls === "__order") { if (!state.cart[it.nbr]) return false; }
-    else if (view.cls && it.cls !== view.cls) return false;
-    if (view.sub && it.sub !== view.sub) return false;
+    if (view.inOrder && !state.cart[it.nbr]) return false;
+    if (FACETS.some(([f]) => view[f] && it[f] !== view[f])) return false;
     return tokens.every(t => it.hay.includes(t));
   });
   const byName = (a, b) => a.desc.localeCompare(b.desc) || a.nbr - b.nbr;
@@ -487,7 +493,7 @@ function applyFilters() {
   else rows.sort((a, b) => gain(b) - gain(a) || a.pop - b.pop);
   view.rows = rows;
   view.shown = 0;
-  const typed = view.cls === "__order" ? state.custom : [];
+  const typed = view.inOrder ? state.custom : [];
   $("list").innerHTML = typed.map(customRowHtml).join("") +
     (rows.length || typed.length ? "" : `<div class="empty">No items match. Clear the search, pick a different filter, or add the item yourself below.</div>`);
   $("count").textContent = plural(rows.length, "item");
@@ -704,7 +710,7 @@ function submitAdd(e) {
   if (view.mode === "review") renderReview();
   else {
     // Show where the typed-in item went.
-    view.cls = "__order"; view.sub = ""; view.q = ""; $("search").value = ""; $("searchClear").hidden = true;
+    FACETS.forEach(([f]) => view[f] = ""); view.inOrder = true; view.q = ""; $("search").value = ""; $("searchClear").hidden = true;
     buildFilters(); applyFilters(); updateBar();
   }
 }
@@ -732,15 +738,9 @@ function wire() {
     clearTimeout(t);
     t = setTimeout(() => { view.q = e.target.value; applyFilters(); }, 120);
   });
-  $("chips").addEventListener("click", e => {
-    const b = e.target.closest(".chip");
-    if (!b) return;
-    view.cls = b.dataset.cls;
-    $("chips").querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", String(c === b)));
-    buildSubs();
-    applyFilters();
-  });
-  $("sub").addEventListener("change", e => { view.sub = e.target.value; applyFilters(); });
+  FACETS.forEach(([facet]) => $(facet).addEventListener("change", e => { view[facet] = e.target.value; buildFilters(); applyFilters(); }));
+  $("clearFilters").addEventListener("click", () => { FACETS.forEach(([f]) => view[f] = ""); buildFilters(); applyFilters(); });
+  $("inOrderBtn").addEventListener("click", () => { view.inOrder = !view.inOrder; buildFilters(); applyFilters(); });
   $("sort").addEventListener("change", e => { view.sort = e.target.value; applyFilters(); });
 
   $("list").addEventListener("click", e => {
