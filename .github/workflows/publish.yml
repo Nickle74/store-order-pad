@@ -34,6 +34,7 @@ jobs:
           # The general (all accounts) order pad ships with its data already built.
           mkdir -p _site/general
           cp general/index.html general/data.json _site/general/
+          if [ -d general/img ]; then cp -r general/img _site/general/img; fi
           printf 'User-agent: *\nDisallow: /\n' > _site/robots.txt
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

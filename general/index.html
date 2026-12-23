@@ -293,6 +293,25 @@ body { background: var(--canvas); color: var(--body); font: 400 14px/1.35 var(--
 .typed { color: var(--coral); }
 .ticket footer { border-top-color: var(--hairline); background: var(--soft); }
 .ticket footer .tot, .hint { color: var(--body); }
+/* item detail sheet with the bottle shot */
+.namebtn { all: unset; cursor: pointer; display: inline; }
+.namebtn:focus-visible { outline: 2px solid var(--info-border); outline-offset: 2px; border-radius: 4px; }
+.hasphoto { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+.scrim { position: fixed; inset: 0; z-index: 9; background: rgba(13, 18, 24, .55); display: flex; align-items: flex-end; justify-content: center; }
+.detail { width: 100%; max-width: 520px; max-height: 92%; overflow-y: auto; background: var(--canvas); border-radius: 16px 16px 0 0; padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.detail .shot { height: min(42vh, 300px); border-radius: 12px; background: #f1f2f4; display: grid; place-items: center; position: relative; overflow: hidden; }
+.detail .shot img { position: absolute; inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px); object-fit: contain; }
+.detail .shot.none { height: 84px; background: var(--soft); border: 1px dashed var(--border-strong); color: var(--muted); font-size: 13px; }
+.detail h2 { margin: 0; font-size: 20px; font-weight: 500; line-height: 1.2; color: var(--ink); overflow-wrap: anywhere; }
+.detail .meta, .detail .facts { margin: 0; font-size: 13.5px; }
+.detail .facts { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 3px; color: var(--body); }
+.detail .facts span { color: var(--muted); }
+.detail .facts span.rank { color: var(--ink); } .detail .facts span.rank.top { color: var(--on-fill); }
+.detail .qty { flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.detail .step button { width: 44px; height: 44px; } .detail .step input { width: 52px; height: 44px; }
+.detail .acts { display: flex; gap: 10px; }
+.detail .acts .btn { flex: 1; }
+.detail .star { margin: 0; width: 48px; height: 48px; border: 1px solid var(--hairline); border-radius: 12px; flex: none; }
 /* usuals star, case-break hint, past orders */
 .titleline { display: flex; gap: 6px; align-items: flex-start; }
 .titleline h3 { flex: 1; min-width: 0; }
@@ -371,6 +390,10 @@ input, select, textarea { font-size: 16px; }
     </div>
     <button class="btn" id="reviewBtn" type="button">Review Order</button>
   </footer>
+</div>
+
+<div class="scrim" id="detailScrim" hidden>
+  <div class="detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="detailTitle"></div>
 </div>
 
 <div class="sheet" id="histSheet" role="dialog" aria-modal="true" aria-labelledby="histTitle" hidden>
@@ -559,8 +582,8 @@ function applyFilters() {
   showMore();
 }
 
-function stepper(kind, label, value, itemNbr) {
-  const id = `q-${kind}-${itemNbr}`, unit = kind === "c" ? "case" : "bottle";
+function stepper(kind, label, value, itemNbr, prefix = "q") {
+  const id = `${prefix}-${kind}-${itemNbr}`, unit = kind === "c" ? "case" : "bottle";
   return `<div class="step${value ? " on" : ""}">
     <label for="${id}">${label}</label>
     <div class="box">
@@ -584,9 +607,9 @@ function rowHtml(it) {
     <div>
       <div class="titleline">
         <button class="star" type="button" data-fav aria-pressed="${!!favs[it.nbr]}" aria-label="My usual: ${esc(titleCase(it.desc))}">${STAR_SVG}</button>
-        <h3>${esc(titleCase(it.desc))}</h3>
+        <h3><button class="namebtn" type="button" data-detail>${esc(titleCase(it.desc))}</button></h3>
       </div>
-      <p class="meta">${esc(it.size)}${it.bpc ? ` · ${it.bpc}pk` : ""} · #${it.nbr}</p>
+      <p class="meta">${esc(it.size)}${it.bpc ? ` · ${it.bpc}pk` : ""} · #${it.nbr}${it.img ? ` · <span class="hasphoto">photo</span>` : ""}</p>
       <ul class="facts">
         ${it.cost != null ? `<li><span>Est.</span> <b class="price">${rangeText(low(it.cost), high(it.cost))}</b> <span>btl</span>${it.bpc ? ` · ${rangeText(low(it.cost) * it.bpc, high(it.cost) * it.bpc)} <span>cs</span>` : ""}</li>`
           : it.tier && !/no price tier/i.test(it.tier) ? `<li><span>${esc(it.tier)}</span></li>` : ""}
@@ -768,6 +791,52 @@ function setMode(mode) {
   else renderReview();
 }
 
+/* ---------- item detail with the bottle shot ---------- */
+function openDetail(nbr) {
+  const it = DATA.byNbr.get(Number(nbr));
+  if (!it) return;
+  const q = getQty(it.nbr);
+  const rank = it.rank == null ? "" : `<li><span class="rank${it.rank <= 3 ? " top" : ""}">#${it.rank} of ${it.of}</span> <span>in ${esc(titleCase(it.sub))}</span></li>`;
+  const el = $("detail");
+  el.dataset.item = it.nbr;
+  el.innerHTML = `
+    ${it.img ? `<div class="shot"><img src="img/${it.img}.webp" alt="Bottle shot of ${esc(titleCase(it.desc))}"></div>`
+             : `<div class="shot none">No photo of this item yet</div>`}
+    <h2 id="detailTitle">${esc(titleCase(it.desc))}</h2>
+    <p class="meta">${esc(it.size)}${it.bpc ? ` · ${it.bpc}pk` : ""} · #${it.nbr}</p>
+    <ul class="facts">
+      <li><span>Supplier</span> ${esc(titleCase(it.supplier))}</li>
+      ${it.tier && !/no price tier/i.test(it.tier) ? `<li><span>Price tier</span> ${esc(it.tier)}</li>` : ""}
+      ${it.cost != null ? `<li><span>Est.</span> <b class="price">${rangeText(low(it.cost), high(it.cost))}</b> <span>btl</span></li>` : ""}
+      ${rank}
+    </ul>
+    <div class="qty">${stepper("c", "CS", q.c, it.nbr, "d")}${stepper("b", "BTL", q.b, it.nbr, "d")}
+      <button class="breakhint" type="button" data-break hidden></button></div>
+    <div class="acts">
+      <button class="star" type="button" data-fav aria-pressed="${!!favs[it.nbr]}" aria-label="My usual">${STAR_SVG}</button>
+      <button class="btn" type="button" data-close>Done</button>
+    </div>`;
+  // If the picture fails to load (no signal and never viewed), fall back to the plain note.
+  const img = el.querySelector("img");
+  if (img) img.addEventListener("error", () => { const s = img.parentNode; s.className = "shot none"; s.textContent = "Photo not available right now"; });
+  updateRow(el);
+  $("detailScrim").hidden = false;
+  el.querySelector("[data-close]").focus();
+}
+function closeDetail() { $("detailScrim").hidden = true; }
+// Quantity or star changed in the sheet: bring the matching list row and the bar in line.
+function syncFromDetail() {
+  const nbr = $("detail").dataset.item;
+  updateRow($("detail"));
+  const row = $("list").querySelector(`.row[data-item="${nbr}"]`);
+  if (row) {
+    updateRow(row);
+    row.querySelector("[data-fav]").setAttribute("aria-pressed", String(!!favs[nbr]));
+  }
+  $("favN").textContent = Object.keys(favs).length;
+  updateBar();
+}
+
 /* ---------- past orders ---------- */
 // Called whenever the order leaves the app (email, text, copy, file). The same order sent twice is stored once.
 function recordSent() {
@@ -883,7 +952,7 @@ function wire() {
   });
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
-    if (!$("addSheet").hidden) closeAdd(); else $("histSheet").hidden = true;
+    if (!$("detailScrim").hidden) closeDetail(); else if (!$("addSheet").hidden) closeAdd(); else $("histSheet").hidden = true;
   });
 
   let t;
@@ -906,6 +975,8 @@ function wire() {
   $("list").addEventListener("click", e => {
     const rm = e.target.closest("[data-remove-custom]");
     if (rm) { removeCustom(rm.dataset.removeCustom); buildFilters(); applyFilters(); updateBar(); return; }
+    const name = e.target.closest("[data-detail]");
+    if (name) { openDetail(name.closest(".row").dataset.item); return; }
     const star = e.target.closest("[data-fav]");
     if (star) {
       const nbr = star.closest(".row").dataset.item;
@@ -942,6 +1013,26 @@ function wire() {
     { root: $("scroll"), rootMargin: "600px" }).observe($("more"));
 
   $("reviewBtn").addEventListener("click", e => e.currentTarget.dataset.mode === "hist" ? openHistory() : setMode("review"));
+  $("detailScrim").addEventListener("click", e => {
+    const el = $("detail"), nbr = el.dataset.item;
+    if (e.target === $("detailScrim") || e.target.closest("[data-close]")) { closeDetail(); return; }
+    const step = e.target.closest("button[data-step]"), brk = e.target.closest("[data-break]");
+    if (step) setQty(nbr, step.dataset.kind, getQty(nbr)[step.dataset.kind] + Number(step.dataset.step));
+    else if (brk) {
+      const to = caseBreak(getQty(nbr), DATA.byNbr.get(Number(nbr)).bpc);
+      if (to) { setQty(nbr, "c", to.c); setQty(nbr, "b", to.b); }
+    } else if (e.target.closest("[data-fav]")) {
+      if (favs[nbr]) delete favs[nbr]; else favs[nbr] = 1;
+      saveJSON(FAV_KEY, favs);
+      e.target.closest("[data-fav]").setAttribute("aria-pressed", String(!!favs[nbr]));
+    } else return;
+    syncFromDetail();
+  });
+  $("detail").addEventListener("input", e => {
+    if (!e.target.matches("input[data-kind]")) return;
+    setQty($("detail").dataset.item, e.target.dataset.kind, e.target.value);
+    syncFromDetail();
+  });
   $("favBtn").addEventListener("click", () => { view.favOnly = !view.favOnly; buildFilters(); applyFilters(); });
   $("histClose").addEventListener("click", () => { $("histSheet").hidden = true; });
   $("histList").addEventListener("click", e => {

@@ -1,6 +1,10 @@
 """Turn the owner's order-form CSV into the data.json the general order pad reads.
 
-Usage: python build_data.py "<Order_Form Mon YY R12.csv>" data.json ["file name, if the CSV was saved under another name"]
+Usage: python build_data.py "<Order_Form Mon YY R12.csv>" data.json ["file name, if the CSV was saved under another name"] [bottle picture folder]
+
+Bottle pictures: an item gets a picture when a file named <12-digit UPC>.webp exists. Pictures live in the
+img/ folder beside data.json. Pass a picture folder (the price-checker repository's docs/img) to copy in the
+ones this file can use. UPCs that Excel rounded (like 6.19947E+11) cannot be matched and are skipped.
 
 Two layouts are understood, matched by column name:
   - the rolling-12 form (Class (PIM), Sub-Class (PIM), Item, Item No., 12M LME 9L Depl, 12M LY, ...)
@@ -22,6 +26,7 @@ ALIASES = {
     "group": ["Sub Group", "Corp Product Sub-Group Name"],
     "brand": ["Brand", "Corp Item Brand Name"],
     "tier": ["Price Tier (PIM)"],
+    "upc": ["UPC"],
     "div": ["Division"],
     "bpc": ["Bottles Per Case", "Corp Item Bottles Per Case"],
     "cost": ["Appx Btl Cost"],
@@ -47,6 +52,23 @@ def litres(size):
 def tidy(x, places=2):
     x = round(x, places)
     return int(x) if x == int(x) else x
+
+import shutil
+IMG_DIR = os.path.join(os.path.dirname(os.path.abspath(sys.argv[2])), "img")
+POOL = sys.argv[4] if len(sys.argv) > 4 else None
+os.makedirs(IMG_DIR, exist_ok=True)
+
+def picture(raw):
+    """The UPC when a picture exists for it, else None."""
+    if not raw or "E" in raw.upper():
+        return None
+    upc = re.sub(r"\D", "", raw).zfill(12)
+    if len(upc) != 12:
+        return None
+    have = os.path.join(IMG_DIR, upc + ".webp")
+    if not os.path.exists(have) and POOL and os.path.exists(os.path.join(POOL, upc + ".webp")):
+        shutil.copy(os.path.join(POOL, upc + ".webp"), have)
+    return upc if os.path.exists(have) else None
 
 rows = list(csv.DictReader(open(sys.argv[1], encoding="utf-8-sig", newline="")))
 header = rows[0].keys()
@@ -86,6 +108,7 @@ for r in rows:
         "brand": get(r, "brand"), "group": get(r, "group"), "tier": get(r, "tier"),
         "cls": get(r, "cls"), "sub": get(r, "sub"), "supplier": get(r, "supplier"), "div": divisions.index(div),
         "cost": tidy(num(get(r, "cost"))) if get(r, "cost") else None, "chg": chg, "_vol": vol,
+        "img": picture(get(r, "upc")),
     })
 
 # Rank by 9L cases within division + sub-category. Ties share a rank; items with no volume are unranked.
@@ -106,11 +129,16 @@ for pos, it in enumerate(sorted(items, key=lambda i: -(i["_vol"] if i["_vol"] is
 m = re.search(r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[ _-]?(\d{2,4})", sys.argv[3] if len(sys.argv) > 3 else os.path.basename(sys.argv[1]), re.I)
 as_of = f"{m.group(1).title()} {m.group(2) if len(m.group(2)) == 4 else '20' + m.group(2)}" if m else ""
 
-cols = ["nbr", "desc", "size", "bpc", "brand", "group", "tier", "cls", "sub", "supplier", "div", "cost", "rank", "of", "pop", "chg"]
+cols = ["nbr", "desc", "size", "bpc", "brand", "group", "tier", "cls", "sub", "supplier", "div", "cost", "rank", "of", "pop", "chg", "img"]
 j = lambda o: json.dumps(o, separators=(",", ":"), ensure_ascii=False)
 with open(sys.argv[2], "w") as f:
     f.write('{"asOf":%s,\n"divisions":%s,\n"columns":%s,\n"items":[\n' % (j(as_of), j(divisions), j(cols)))
     f.write(",\n".join(j([it[c] for c in cols]) for it in items))
     f.write("\n]}\n")
+used = {i["img"] for i in items if i["img"]}
+for name in os.listdir(IMG_DIR):  # drop pictures no item uses any more
+    if name.endswith(".webp") and name[:-5] not in used:
+        os.remove(os.path.join(IMG_DIR, name))
+print("pictures:", sum(1 for i in items if i["img"]), "items,", len(used), "files")
 print(len(items), "items,", len(groups), "sub-category groups, divisions:", divisions, "| as of:", as_of or "(not in file name)")
 print("has pack:", any(i["bpc"] for i in items), "| has cost:", any(i["cost"] for i in items), "| has brand:", any(i["brand"] for i in items))
