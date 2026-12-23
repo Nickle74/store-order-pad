@@ -83,7 +83,9 @@ button { cursor: pointer; }
 
 /* ---------- toolbar ---------- */
 .tools { padding: 10px 16px 8px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--border-default); }
-.searchwrap { position: relative; }
+.searchrow { display: flex; gap: 8px; }
+.searchrow select { flex: none; height: 44px; padding: 0 6px; border: 1px solid var(--hairline); border-radius: 6px; background: var(--canvas); color: inherit; font-size: 16px; max-width: 110px; }
+.searchwrap { position: relative; flex: 1; min-width: 0; }
 .search { width: 100%; height: 44px; padding: 0 14px; border: 1px solid var(--border-default); border-radius: var(--radius-md); background: #fff; }
 .searchwrap .search { padding-right: 50px; }
 .search::placeholder { color: var(--sg-gray); }
@@ -351,9 +353,17 @@ input, select, textarea { font-size: 16px; }
   </header>
 
   <section class="tools" id="tools" hidden>
-    <div class="searchwrap">
+    <div class="searchrow">
+      <select id="scope" aria-label="Search in">
+        <option value="all">All</option>
+        <option value="item">Item</option>
+        <option value="brand">Brand</option>
+        <option value="supplier">Supplier</option>
+      </select>
+      <div class="searchwrap">
       <input class="search" id="search" type="text" inputmode="search" placeholder="Search item, brand, supplier or item number" autocomplete="off" enterkeyhint="search" aria-label="Search items">
       <button class="clear" id="searchClear" type="button" aria-label="Clear search" hidden>&times;</button>
+    </div>
     </div>
     <div class="selects filters" id="filters" role="group" aria-label="Filters">
       <button class="clearfilters" id="clearFilters" type="button" hidden>Clear</button>
@@ -447,7 +457,9 @@ let DATA = null;   // { asOf, divisions: [...], items: [{nbr, desc, size, bpc, b
 // state.cart[itemNbr] = { c: cases, b: bottles }; state.custom = [{ id, desc, size, c, b }] for typed-in items
 const state = { division: 0, cart: {}, custom: [], account: "", notes: "" };
 // cls, sub, supplier and brand are the four dropdown filters ("" = all); inOrder shows only what is on the order.
-const view = { mode: "browse", q: "", cls: "", sub: "", supplier: "", brand: "", inOrder: false, favOnly: false, notice: "", sort: "vol", rows: [], shown: 0, pool: [] };
+// The dropdown beside the search bar limits a search to item names, brands or suppliers.
+const SCOPE_HINT = { all: "Search item, brand, supplier or item number", item: "Search item name or item number", brand: "Search brands", supplier: "Search suppliers" };
+const view = { scope: "all", mode: "browse", q: "", cls: "", sub: "", supplier: "", brand: "", inOrder: false, favOnly: false, notice: "", sort: "vol", rows: [], shown: 0, pool: [] };
 // Brand, product group and price tier join this list at startup when the data file carries them.
 const FACETS = [["cls", "categories"], ["sub", "subcategories"], ["supplier", "suppliers"]];
 const OPTIONAL_FACETS = [["brand", "brands"], ["group", "product groups"], ["tier", "price tiers"]];
@@ -557,7 +569,8 @@ function applyFilters() {
     if (view.inOrder && !state.cart[it.nbr]) return false;
     if (view.favOnly && !favs[it.nbr]) return false;
     if (FACETS.some(([f]) => view[f] && it[f] !== view[f])) return false;
-    return tokens.every(t => it.hay.includes(t));
+    const hay = it.hayBy[view.scope];
+    return tokens.every(t => hay.includes(t));
   });
   const byName = (a, b) => a.desc.localeCompare(b.desc) || a.nbr - b.nbr;
   // chg is a fraction, "new" (nothing sold last year) or null (no sales either year).
@@ -956,6 +969,11 @@ function wire() {
   });
 
   let t;
+  $("scope").addEventListener("change", e => {
+    view.scope = e.target.value;
+    $("search").placeholder = SCOPE_HINT[view.scope];
+    applyFilters();
+  });
   $("searchClear").addEventListener("click", () => {
     clearTimeout(t);
     $("search").value = ""; view.q = ""; $("searchClear").hidden = true;
@@ -1112,6 +1130,8 @@ async function start(hot) {
       const it = {};
       raw.columns.forEach((c, i) => it[c] = r[i]);
       it.hay = [it.desc, it.brand, it.group, it.supplier, it.sub, it.cls, it.size, it.nbr].join(" ").toLowerCase();
+      // What each search scope looks through. A file with no brand column falls back to its product group.
+      it.hayBy = { all: it.hay, item: `${it.desc} ${it.size} ${it.nbr}`.toLowerCase(), brand: (it.brand || it.group || "").toLowerCase(), supplier: it.supplier.toLowerCase() };
       return it;
     });
     DATA = { asOf: raw.asOf || "", divisions: raw.divisions, items, byNbr: new Map(items.map(it => [it.nbr, it])) };

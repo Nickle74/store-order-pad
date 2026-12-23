@@ -93,7 +93,9 @@ button { cursor: pointer; }
 /* ---------- toolbar ---------- */
 .tools { padding: 10px 16px 8px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--line); background: var(--paper); }
 .search { width: 100%; height: 46px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--surface); }
-.searchwrap { position: relative; }
+.searchrow { display: flex; gap: 8px; }
+.searchrow select { flex: none; height: 46px; padding: 0 6px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--surface); color: inherit; font-size: 16px; max-width: 110px; }
+.searchwrap { position: relative; flex: 1; min-width: 0; }
 .searchwrap .search { padding-right: 50px; }
 .clear {
   position: absolute; right: 4px; top: 4px; width: 38px; height: 38px; border: 0; border-radius: 19px;
@@ -261,9 +263,17 @@ button { cursor: pointer; }
   </header>
 
   <section class="tools" id="tools" hidden>
-    <div class="searchwrap">
+    <div class="searchrow">
+      <select id="scope" aria-label="Search in">
+        <option value="all">All</option>
+        <option value="item">Item</option>
+        <option value="brand">Brand</option>
+        <option value="supplier">Supplier</option>
+      </select>
+      <div class="searchwrap">
       <input class="search" id="search" type="text" inputmode="search" placeholder="Search item, brand, supplier or item number" autocomplete="off" enterkeyhint="search" aria-label="Search items">
       <button class="clear" id="searchClear" type="button" aria-label="Clear search" hidden>&times;</button>
+    </div>
     </div>
     <div class="selects filters" id="filters" role="group" aria-label="Filters">
       <button class="clearfilters" id="clearFilters" type="button" hidden>Clear</button>
@@ -369,7 +379,9 @@ let DATA = null;
 // state.custom[storeNbr] = [{ id, desc, size, c, b }] for items the buyer typed in because they are not on the form
 const state = { store: null, cart: {}, custom: {}, notes: "" };
 // cls, sub, supplier, brand and div are the dropdown filters ("" = all); inOrder shows only what is on this store's order.
-const view = { mode: "browse", q: "", cls: "", sub: "", supplier: "", brand: "", div: "", inOrder: false, favOnly: false, notice: "", sort: "top", rows: [], shown: 0, storeRows: [] };
+// The dropdown beside the search bar limits a search to item names, brands or suppliers.
+const SCOPE_HINT = { all: "Search item, brand, supplier or item number", item: "Search item name or item number", brand: "Search brands", supplier: "Search suppliers" };
+const view = { scope: "all", mode: "browse", q: "", cls: "", sub: "", supplier: "", brand: "", div: "", inOrder: false, favOnly: false, notice: "", sort: "top", rows: [], shown: 0, storeRows: [] };
 // [filter, item column, plural for the "All ..." option]. Division is stored as an index into DATA.divisions.
 const FACETS = [["cls", I.cls, "categories"], ["sub", I.sub, "subcategories"], ["supplier", I.supplier, "suppliers"], ["brand", I.brand, "brands"], ["div", I.div, "divisions"]];
 const facetLabel = (facet, v) => facet === "div" ? DATA.divisions[v] : titleCase(v);
@@ -459,7 +471,9 @@ function selectStore(storeNbr) {
     const it = DATA.items[l[L.item]];
     return {
       it, cost: l[L.cost], retail: l[L.retail], cases: l[L.cases], ly: l[L.ly], diff: l[L.cases] - l[L.ly],
-      hay: [it[I.desc], it[I.brand], it[I.supplier], it[I.sub], it[I.cls], it[I.size], it[I.nbr]].join(" ").toLowerCase()
+      hay: [it[I.desc], it[I.brand], it[I.supplier], it[I.sub], it[I.cls], it[I.size], it[I.nbr]].join(" ").toLowerCase(),
+      // What each search scope looks through.
+      hayBy: { item: `${it[I.desc]} ${it[I.size]} ${it[I.nbr]}`.toLowerCase(), brand: String(it[I.brand]).toLowerCase(), supplier: String(it[I.supplier]).toLowerCase() }
     };
   });
   FACETS.forEach(([f]) => view[f] = ""); view.inOrder = false;
@@ -500,7 +514,8 @@ function applyFilters() {
     if (view.inOrder && !cart[r.it[I.nbr]]) return false;
     if (view.favOnly && !favs[r.it[I.nbr]]) return false;
     if (FACETS.some(([f, c]) => view[f] !== "" && String(r.it[c]) !== view[f])) return false;
-    return tokens.every(t => r.hay.includes(t));
+    const hay = view.scope === "all" ? r.hay : r.hayBy[view.scope];
+    return tokens.every(t => hay.includes(t));
   });
   const byName = (a, b) => a.it[I.desc].localeCompare(b.it[I.desc]) || a.it[I.nbr] - b.it[I.nbr];
   if (view.sort === "top") rows.sort((a, b) => b.cases - a.cases || byName(a, b));
@@ -899,6 +914,11 @@ function wire() {
     if (!$("addSheet").hidden) closeAdd(); else if (!$("histSheet").hidden) $("histSheet").hidden = true; else if (!$("sheet").hidden) closeSheet(); });
 
   let t;
+  $("scope").addEventListener("change", e => {
+    view.scope = e.target.value;
+    $("search").placeholder = SCOPE_HINT[view.scope];
+    applyFilters();
+  });
   $("searchClear").addEventListener("click", () => {
     clearTimeout(t);
     $("search").value = ""; view.q = ""; $("searchClear").hidden = true;
