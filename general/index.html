@@ -948,11 +948,22 @@ function orderCsv() {
 // On a phone this opens the share sheet with the file attached; elsewhere it downloads.
 // Keeps a store or account name usable as a file name on any phone or computer.
 const fileSafe = s => String(s).replace(/[\\/:*?"<>|#]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+function fileNote() {
+  const t = totals(), acct = state.account.trim(), manual = state.custom.length;
+  const title = `Order${acct ? " · " + acct : ""} · ${orderDate()}${manual ? ` · ${plural(manual, "manual item")}` : ""}`;
+  const text = [`Process Runner file for ${acct || "(account not entered)"}`, `Date: ${orderDate()}`, `Lines: ${t.lines.length} (${unitsText(t)})`,
+    manual ? `Manual items (not on form): ${manual}. They are at the bottom of the file with the material number blank.` : "Manual items (not on form): 0"].join("\n");
+  return { title, text };
+}
 async function sendOrderFile() {
   const d = new Date(), stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const file = new File([orderCsv()], `${fileSafe(state.account) || "Order"} ${stamp}.csv`, { type: "text/csv" });
+  const file = new File([orderCsv()], `${fileSafe(state.account) || "Order"} ${stamp}${state.custom.length ? ` (${state.custom.length} manual)` : ""}.csv`, { type: "text/csv" });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: "Order" }); return; }
+    // The note travels with the file as the message body (and the title as the subject, where the app uses one),
+    // so a rep who only gets the file still sees who it is for and how many manual items it has.
+    const note = fileNote();
+    const withNote = { files: [file], title: note.title, text: note.text };
+    try { await navigator.share(navigator.canShare(withNote) ? withNote : { files: [file], title: note.title }); return; }
     catch (err) { if (err.name === "AbortError") return; /* otherwise fall through to a download */ }
   }
   const a = document.createElement("a");

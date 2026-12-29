@@ -880,14 +880,29 @@ const fileSafe = s => String(s).replace(/[\\/:*?"<>|#]/g, " ").replace(/\s+/g, "
 function orderFileName(stamp) {
   const stores = [...groupByStore().values()].map(s => s.store);
   if (!stores.length) return `Order ${stamp}.csv`;
+  const manual = Object.values(state.custom).reduce((n, list) => n + list.length, 0); // in the name, so it shows whatever app carries the file
   const first = stores[0], shared = DATA.stores.filter(st => st[S.name] === first[S.name]).length > 1;
-  return `${fileSafe(first[S.name])}${shared ? " " + first[S.nbr] : ""}${stores.length > 1 ? ` + ${stores.length - 1} more` : ""} ${stamp}.csv`;
+  return `${fileSafe(first[S.name])}${shared ? " " + first[S.nbr] : ""}${stores.length > 1 ? ` + ${stores.length - 1} more` : ""} ${stamp}${manual ? ` (${manual} manual)` : ""}.csv`;
+}
+function fileNote() {
+  const lines = orderLines(), manual = lines.filter(l => l.custom).length;
+  const names = [...new Set(lines.map(l => l.store[S.name]))];
+  const cs = lines.reduce((n, l) => n + l.q.c, 0), bt = lines.reduce((n, l) => n + l.q.b, 0);
+  const title = `Order · ${names[0] || ""}${names.length > 1 ? ` + ${names.length - 1} more` : ""} · ${orderDate()}${manual ? ` · ${plural(manual, "manual item")}` : ""}`;
+  const text = [`Process Runner file for ${names.join(", ")}`, `Date: ${orderDate()}`,
+    `Lines: ${lines.length} (${[cs ? cs + " cs" : "", bt ? bt + " btl" : ""].filter(Boolean).join(" + ")})`,
+    manual ? `Manual items (not on form): ${manual}. They are at the bottom of the file with the material number blank.` : "Manual items (not on form): 0"].join("\n");
+  return { title, text };
 }
 async function sendOrderFile() {
   const d = new Date(), stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const file = new File([orderCsv()], orderFileName(stamp), { type: "text/csv" });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: "Order" }); return; }
+    // The note travels with the file as the message body (and the title as the subject, where the app uses one),
+    // so a rep who only gets the file still sees who it is for and how many manual items it has.
+    const note = fileNote();
+    const withNote = { files: [file], title: note.title, text: note.text };
+    try { await navigator.share(navigator.canShare(withNote) ? withNote : { files: [file], title: note.title }); return; }
     catch (err) { if (err.name === "AbortError") return; /* otherwise fall through to a download */ }
   }
   const a = document.createElement("a");
