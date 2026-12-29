@@ -88,6 +88,8 @@ button { cursor: pointer; }
 .store-btn .lbl { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
 .store-btn .name { font-family: var(--display); font-weight: 600; font-size: 16px; line-height: 1.1; text-transform: uppercase; overflow-wrap: anywhere; }
 .store-btn .addr { font-size: 12px; line-height: 1.25; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pricinglink { flex: none; align-self: stretch; padding: 0 10px; display: inline-flex; align-items: center; text-align: center; border: 1.5px solid color-mix(in srgb, var(--accent-ink) 45%, transparent); border-radius: 6px; color: inherit; font-size: 12.5px; font-weight: 600; line-height: 1.2; text-decoration: none; }
+.nbrlink { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; padding: 6px 0; }
 .store-btn .chev { font-size: 13px; font-weight: 600; white-space: nowrap; border-left: 1px solid color-mix(in srgb, var(--accent-ink) 35%, transparent); padding-left: 10px; }
 
 /* ---------- toolbar ---------- */
@@ -258,8 +260,9 @@ button { cursor: pointer; }
         <span class="name" id="storeName"></span>
         <span class="addr" id="storeAddr"></span>
       </span>
-      <span class="chev">Change store</span>
+      <span class="chev">Change</span>
     </button>
+    <a class="pricinglink" href="https://shop.sgproof.com/?login=true" target="_blank" rel="noopener">Click here<br>for pricing</a>
   </header>
 
   <section class="tools" id="tools" hidden>
@@ -366,6 +369,9 @@ button { cursor: pointer; }
 </div>
 
 <script>
+// The ordering site, for live pricing. PRICING_SEARCH + an item number opens that site's search for the item.
+const PRICING_SEARCH = "https://shop.sgproof.com/sgws/en/usd/search?text=";
+const pricingLink = (nbr, label) => `<a class="nbrlink" href="${PRICING_SEARCH}${encodeURIComponent(nbr)}" target="_blank" rel="noopener" aria-label="Item ${nbr}: see pricing on the ordering site">${label}</a>`;
 const SAVE_KEY = "orderpad.v1";
 const PAGE = 40;
 
@@ -561,7 +567,7 @@ function rowHtml(r) {
         <button class="star" type="button" data-fav aria-pressed="${!!favs[it[I.nbr]]}" aria-label="My usual: ${esc(titleCase(it[I.desc]))}">${STAR_SVG}</button>
         <h3>${esc(titleCase(it[I.desc]))}</h3>
       </div>
-      <p class="meta"><b>${esc(it[I.size])}</b> · ${it[I.bpc]}/cs · #${it[I.nbr]} · ${esc(DATA.divisions[it[I.div]])}</p>
+      <p class="meta"><b>${esc(it[I.size])}</b> · ${it[I.bpc]}/cs · ${pricingLink(it[I.nbr], "#" + it[I.nbr])} · ${esc(DATA.divisions[it[I.div]])}</p>
       <ul class="facts">
         <li>${money(r.cost)} <span>btl</span> · ${money(r.cost * it[I.bpc])} <span>cs</span></li>
         <li><span>Retail</span> ${money(r.retail)}</li>
@@ -704,7 +710,7 @@ function renderReview() {
         const title = l.custom ? l.custom.desc : titleCase(l.item[I.desc]); // the sent order keeps the file's capitals
         const detail = l.custom
           ? `<b class="typed">Not on the form</b>${l.custom.size ? " · " + esc(l.custom.size) : ""}`
-          : `${esc(l.item[I.size])} · ${l.item[I.bpc]}pk · #${l.item[I.nbr]}`;
+          : `${esc(l.item[I.size])} · ${l.item[I.bpc]}pk · ${pricingLink(l.item[I.nbr], "#" + l.item[I.nbr])}`;
         const target = l.custom ? `data-custom="${esc(l.custom.id)}"` : `data-item="${l.item[I.nbr]}"`;
         body += `<li><span class="q">${qtyText(l.q)}</span>
           <span class="d">${esc(title)}<small>${detail}</small></span>
