@@ -719,6 +719,8 @@ function qtyText(q) {
 // Plain text a rep can key from. Under each division: Item name - size - pack - item number - quantity
 function orderText() {
   const out = ["ORDER", `Date: ${orderDate()}`, `Account: ${state.account.trim() || "(not entered)"}`];
+  // Tells the rep up front how many lines have no item number and need looking up.
+  if (state.custom.length) out.push(`Manual items (not on form): ${state.custom.length}`);
   let section = null;
   for (const l of orderLines()) {
     const head = l.custom ? "NOT ON FORM" : l.division.toUpperCase();
@@ -790,7 +792,7 @@ function updateSendLinks() {
   if (!$("mailLink")) return;
   const body = encodeURIComponent(orderText());
   const acct = state.account.trim();
-  const mail = `mailto:?subject=${encodeURIComponent(`Order${acct ? " · " + acct : ""} · ${orderDate()}`)}&body=${body}`;
+  const mail = `mailto:?subject=${encodeURIComponent(`Order${acct ? " · " + acct : ""} · ${orderDate()}${state.custom.length ? ` · ${plural(state.custom.length, "manual item")}` : ""}`)}&body=${body}`;
   $("mailLink").href = mail;
   $("smsLink").href = `sms:?&body=${body}`;
   $("sendHint").textContent = "Email and Text open a draft with the order already filled in. Add who it goes to, then send. Process Runner File is the same order laid out for the rep to upload." +
@@ -944,9 +946,11 @@ function orderCsv() {
   return "\ufeff" + rows.map(r => r.map(cell).join(",")).join("\r\n");
 }
 // On a phone this opens the share sheet with the file attached; elsewhere it downloads.
+// Keeps a store or account name usable as a file name on any phone or computer.
+const fileSafe = s => String(s).replace(/[\\/:*?"<>|#]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
 async function sendOrderFile() {
   const d = new Date(), stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const file = new File([orderCsv()], `process-runner-${stamp}.csv`, { type: "text/csv" });
+  const file = new File([orderCsv()], `${fileSafe(state.account) || "Order"} ${stamp}.csv`, { type: "text/csv" });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: "Order" }); return; }
     catch (err) { if (err.name === "AbortError") return; /* otherwise fall through to a download */ }

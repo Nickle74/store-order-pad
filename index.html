@@ -665,6 +665,9 @@ function groupByStore() {
 // Plain text a rep can key from: one block per store, one item per line.
 function orderText() {
   const out = ["ORDER", `Date: ${orderDate()}`];
+  // Tells the rep up front how many lines have no item number and need looking up.
+  const manual = Object.values(state.custom).reduce((n, list) => n + list.length, 0);
+  if (manual) out.push(`Manual items (not on form): ${manual}`);
   for (const s of groupByStore().values()) {
     out.push("", `${s.store[S.name]} (Cust # ${s.store[S.nbr]})`, s.store[S.addr]);
     // Under each division: Item name - size - pack - item number - quantity
@@ -719,7 +722,8 @@ function renderReview() {
       body += `</ul>`;
     }
     const text = orderText();
-    const subject = encodeURIComponent(`Order · ${orderDate()}`), bodyEnc = encodeURIComponent(text);
+    const manual = all.filter(l => l.custom).length;
+    const subject = encodeURIComponent(`Order · ${orderDate()}${manual ? ` · ${plural(manual, "manual item")}` : ""}`), bodyEnc = encodeURIComponent(text);
     const mail = `mailto:?subject=${subject}&body=${bodyEnc}`;
     html += `<article class="ticket">
       ${body}
@@ -870,9 +874,18 @@ function orderCsv() {
   return "\ufeff" + rows.map(r => r.map(cell).join(",")).join("\r\n");
 }
 // On a phone this opens the share sheet with the file attached; elsewhere it downloads.
+// Keeps a store or account name usable as a file name on any phone or computer.
+const fileSafe = s => String(s).replace(/[\\/:*?"<>|#]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+// The store's name, plus its customer number when another store shares that name; "+ N more" for several stores.
+function orderFileName(stamp) {
+  const stores = [...groupByStore().values()].map(s => s.store);
+  if (!stores.length) return `Order ${stamp}.csv`;
+  const first = stores[0], shared = DATA.stores.filter(st => st[S.name] === first[S.name]).length > 1;
+  return `${fileSafe(first[S.name])}${shared ? " " + first[S.nbr] : ""}${stores.length > 1 ? ` + ${stores.length - 1} more` : ""} ${stamp}.csv`;
+}
 async function sendOrderFile() {
   const d = new Date(), stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const file = new File([orderCsv()], `process-runner-${stamp}.csv`, { type: "text/csv" });
+  const file = new File([orderCsv()], orderFileName(stamp), { type: "text/csv" });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: "Order" }); return; }
     catch (err) { if (err.name === "AbortError") return; /* otherwise fall through to a download */ }
