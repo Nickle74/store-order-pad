@@ -239,9 +239,12 @@ body { background: var(--canvas); color: var(--body); font: 400 14px/1.35 var(--
 .eyebrow { color: var(--muted); letter-spacing: .04em; font-weight: 500; }
 .top { background: var(--header-bg); color: #fff; border-bottom: 0; padding: 10px 16px; }
 .top h1 { font-size: 20px; font-weight: 500; letter-spacing: 0; }
-.top h1 small { letter-spacing: 0; font-weight: 400; color: #fff; opacity: .85; text-transform: none; font-size: 12px; }
+.top h1 small { white-space: nowrap; letter-spacing: 0; font-weight: 400; color: #fff; opacity: .85; text-transform: none; font-size: 12px; }
 .top label { letter-spacing: 0; text-transform: none; font-weight: 500; font-size: 12px; color: #fff; }
 .top select { background: var(--header-field); color: #fff; border: 1px solid rgba(255,255,255,.45); border-radius: 6px; font-weight: 500; }
+.pricinglink { flex: none; align-self: flex-end; height: 36px; padding: 0 12px; display: inline-flex; align-items: center; border: 1px solid rgba(255,255,255,.45); border-radius: 9999px; background: var(--header-field); color: #fff; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.nbrlink { color: var(--ink); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; padding: 6px 0; }
+.detail .pricebtn { text-decoration: none; }
 .themebtn { flex: none; align-self: flex-end; width: 36px; height: 36px; border: 1px solid rgba(255,255,255,.45); border-radius: 9999px; background: var(--header-field); color: #fff; display: grid; place-items: center; padding: 0; }
 .themebtn svg { width: 18px; height: 18px; }
 .note { background: var(--cream); color: var(--ink); border: 0; margin: 10px 16px 0; padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 500; }
@@ -347,6 +350,7 @@ input, select, textarea { font-size: 16px; }
     <label for="division" id="divisionLabel">Division
       <select id="division"></select>
     </label>
+    <a class="pricinglink" id="pricingLink" href="https://shop.sgproof.com/?login=true" target="_blank" rel="noopener">Click here for pricing</a>
     <button class="themebtn" id="themeBtn" type="button" aria-label="Switch between light and dark mode">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
     </button>
@@ -450,6 +454,10 @@ input, select, textarea { font-size: 16px; }
 <script>
 const SAVE_KEY = "orderpad.general.v1";
 const PAGE = 40;
+// The ordering site, for live pricing. PRICING_SEARCH + an item number opens that site's search for the item.
+const PRICING_HOME = "https://shop.sgproof.com/?login=true";
+const PRICING_SEARCH = "https://shop.sgproof.com/sgws/en/usd/search?text=";
+const pricingLink = (nbr, label) => `<a class="nbrlink" href="${PRICING_SEARCH}${encodeURIComponent(nbr)}" target="_blank" rel="noopener" aria-label="Item ${nbr}: see pricing on the ordering site">${label}</a>`;
 const PRICE_SPREAD = 0.10; // estimated price is shown as cost minus 10% to cost plus 10%, each rounded to the dollar
 
 let DATA = null;   // { asOf, divisions: [...], items: [{nbr, desc, size, bpc, brand, group, tier, cls, sub, supplier, div, cost, rank, of, pop, chg}] }
@@ -622,7 +630,7 @@ function rowHtml(it) {
         <button class="star" type="button" data-fav aria-pressed="${!!favs[it.nbr]}" aria-label="My usual: ${esc(titleCase(it.desc))}">${STAR_SVG}</button>
         <h3><button class="namebtn" type="button" data-detail>${esc(titleCase(it.desc))}</button></h3>
       </div>
-      <p class="meta">${esc(it.size)}${it.bpc ? ` · ${it.bpc}pk` : ""} · #${it.nbr}${it.img ? ` · <span class="hasphoto">photo</span>` : ""}</p>
+      <p class="meta">${esc(it.size)}${it.bpc ? ` · ${it.bpc}pk` : ""} · ${pricingLink(it.nbr, "#" + it.nbr)}${it.img ? ` · <span class="hasphoto">photo</span>` : ""}</p>
       <ul class="facts">
         ${it.cost != null ? `<li><span>Est.</span> <b class="price">${rangeText(low(it.cost), high(it.cost))}</b> <span>btl</span>${it.bpc ? ` · ${rangeText(low(it.cost) * it.bpc, high(it.cost) * it.bpc)} <span>cs</span>` : ""}</li>`
           : it.tier && !/no price tier/i.test(it.tier) ? `<li><span>${esc(it.tier)}</span></li>` : ""}
@@ -750,7 +758,7 @@ function renderReview() {
       const title = l.custom ? l.custom.desc : titleCase(l.item.desc); // the sent order keeps the file's capitals
       const detail = l.custom
         ? `<b class="typed">Typed in</b>${l.custom.size ? " · " + esc(l.custom.size) : ""}`
-        : `${esc(l.item.size)}${l.item.bpc ? ` · ${l.item.bpc}pk` : ""} · #${l.item.nbr}`;
+        : `${esc(l.item.size)}${l.item.bpc ? ` · ${l.item.bpc}pk` : ""} · ${pricingLink(l.item.nbr, "#" + l.item.nbr)}`;
       const target = l.custom ? `data-custom="${esc(l.custom.id)}"` : `data-item="${l.item.nbr}"`;
       body += `<li><span class="q">${qtyText(l.q)}</span>
         <span class="d">${esc(title)}<small>${detail}</small></span>
@@ -816,7 +824,7 @@ function openDetail(nbr) {
     ${it.img ? `<div class="shot"><img src="img/${it.img}.webp" alt="Bottle shot of ${esc(titleCase(it.desc))}"></div>`
              : `<div class="shot none">No photo of this item yet</div>`}
     <h2 id="detailTitle">${esc(titleCase(it.desc))}</h2>
-    <p class="meta">${esc(it.size)}${it.bpc ? ` · ${it.bpc}pk` : ""} · #${it.nbr}</p>
+    <p class="meta">${esc(it.size)}${it.bpc ? ` · ${it.bpc}pk` : ""} · ${pricingLink(it.nbr, "#" + it.nbr)}</p>
     <ul class="facts">
       <li><span>Supplier</span> ${esc(titleCase(it.supplier))}</li>
       ${it.tier && !/no price tier/i.test(it.tier) ? `<li><span>Price tier</span> ${esc(it.tier)}</li>` : ""}
@@ -827,6 +835,7 @@ function openDetail(nbr) {
       <button class="breakhint" type="button" data-break hidden></button></div>
     <div class="acts">
       <button class="star" type="button" data-fav aria-pressed="${!!favs[it.nbr]}" aria-label="My usual">${STAR_SVG}</button>
+      <a class="btn ghost pricebtn" href="${PRICING_SEARCH}${it.nbr}" target="_blank" rel="noopener">See Pricing</a>
       <button class="btn" type="button" data-close>Done</button>
     </div>`;
   // If the picture fails to load (no signal and never viewed), fall back to the plain note.
@@ -1149,7 +1158,7 @@ async function start(hot) {
   window.claude?.hot?.snapshot?.(() => state);
   $("division").innerHTML = DATA.divisions.map((d, i) => `<option value="${i}">${esc(d)}</option>`).join("");
   $("divisionLabel").hidden = DATA.divisions.length === 1 && !DATA.divisions[0]; // the file has no division column
-  $("subline").textContent = [DATA.asOf ? `12 months through ${DATA.asOf}` : "", DATA.items.some(it => it.cost != null) ? "prices are estimates" : ""]
+  $("subline").textContent = [DATA.asOf ? `12 mo. through ${DATA.asOf}` : "", DATA.items.some(it => it.cost != null) ? "prices are estimates" : ""]
     .filter(Boolean).join(" · ").replace(/^./, c => c.toUpperCase());
   $("status").hidden = true;
   ["top", "scroll"].forEach(id => $(id).hidden = false);
