@@ -347,6 +347,10 @@ button { cursor: pointer; }
       <input class="search" id="addDesc" type="text" autocomplete="off" placeholder="Brand and product, as on the bottle">
     </div>
     <div class="field">
+      <label for="addNbr">Item number (optional)</label>
+      <input class="search" id="addNbr" type="text" inputmode="numeric" autocomplete="off" placeholder="If you know it">
+    </div>
+    <div class="field">
       <label for="addSize">Size (optional)</label>
       <input class="search" id="addSize" type="text" autocomplete="off" placeholder="750ML, 1.75L, 12-pack">
     </div>
@@ -589,7 +593,7 @@ function customRowHtml(x) {
   return `<article class="row has">
     <div>
       <h3>${esc(x.desc)}</h3>
-      <p class="meta"><b>${esc(x.size || "Size not given")}</b> · Added by you, not on the form</p>
+      <p class="meta"><b>${esc(x.size || "Size not given")}</b>${x.nbr ? ` · #${esc(x.nbr)}` : ""} · Added by you, not on the form</p>
     </div>
     <div class="qty"><span class="typedqty">${qtyText(x)}</span>
       <button class="btn ghost small" type="button" data-remove-custom="${esc(x.id)}">Remove</button></div>
@@ -676,7 +680,7 @@ function orderText() {
       const head = l.custom ? "NOT ON FORM" : l.division.toUpperCase();
       if (head !== section) { out.push("", head); section = head; }
       out.push(l.custom
-        ? [l.custom.desc, l.custom.size, qtyText(l.q)].filter(Boolean).join(" - ")
+        ? [l.custom.desc, l.custom.size, l.custom.nbr ? "#" + l.custom.nbr : "", qtyText(l.q)].filter(Boolean).join(" - ")
         : [l.item[I.desc], l.item[I.size], l.item[I.bpc] + "pk", "#" + l.item[I.nbr], qtyText(l.q)].join(" - "));
     }
   }
@@ -712,7 +716,7 @@ function renderReview() {
         if (head !== section) { body += `<li class="div">${esc(head)}</li>`; section = head; }
         const title = l.custom ? l.custom.desc : titleCase(l.item[I.desc]); // the sent order keeps the file's capitals
         const detail = l.custom
-          ? `<b class="typed">Not on the form</b>${l.custom.size ? " · " + esc(l.custom.size) : ""}`
+          ? `<b class="typed">Not on the form</b>${l.custom.size ? " · " + esc(l.custom.size) : ""}${l.custom.nbr ? " · #" + esc(l.custom.nbr) : ""}`
           : `${esc(l.item[I.size])} · ${l.item[I.bpc]}pk · ${pricingLink(l.item[I.nbr], "#" + l.item[I.nbr])}`;
         const target = l.custom ? `data-custom="${esc(l.custom.id)}"` : `data-item="${l.item[I.nbr]}"`;
         body += `<li><span class="q">${qtyText(l.q)}</span>
@@ -735,7 +739,7 @@ function renderReview() {
         <button class="btn ghost" type="button" data-act="file">Process Runner file</button>
         <p class="sentnote" id="sentNote" hidden><span>Saved to Past orders on this device. Once it is sent, clear the pad for the next one.</span>
           <button class="btn small" type="button" data-act="new">Start a new order</button></p>
-        <p class="hint">Email and Text open a draft with the order already filled in. Add who it goes to, then send. Process Runner file is the same order laid out for the rep to upload.${Object.keys(state.custom).length ? " Typed-in items are at the bottom of the file with the material number blank." : ""}${mail.length > 1900 ? " This order is long and some apps cut long drafts, so check it or use Copy and paste it in." : ""}</p>
+        <p class="hint">Email and Text open a draft with the order already filled in. Add who it goes to, then send. Process Runner file is the same order laid out for the rep to upload.${Object.keys(state.custom).length ? " Typed-in items are at the bottom of the file; any without an item number have the material number blank." : ""}${mail.length > 1900 ? " This order is long and some apps cut long drafts, so check it or use Copy and paste it in." : ""}</p>
       </footer>
     </article>`;
   }
@@ -866,11 +870,11 @@ function orderCsv() {
   const typed = [];
   for (const s of groupByStore().values()) {
     for (const l of s.lines) {
-      if (l.custom) typed.push(...prRows(s.store[S.nbr], "", [l.custom.desc, l.custom.size].filter(Boolean).join(" "), l.q));
+      if (l.custom) typed.push(...prRows(s.store[S.nbr], l.custom.nbr || "", [l.custom.desc, l.custom.size].filter(Boolean).join(" "), l.q));
       else rows.push(...prRows(s.store[S.nbr], l.item[I.nbr], l.item[I.desc], l.q));
     }
   }
-  rows.push(...typed); // typed-in items go last, with the material number blank for the rep to fill in
+  rows.push(...typed); // typed-in items go last; the material number is what the buyer typed, or blank for the rep to fill in
   return "\ufeff" + rows.map(r => r.map(cell).join(",")).join("\r\n");
 }
 // On a phone this opens the share sheet with the file attached; elsewhere it downloads.
@@ -891,7 +895,7 @@ function fileNote() {
   const title = `Order · ${names[0] || ""}${names.length > 1 ? ` + ${names.length - 1} more` : ""} · ${orderDate()}${manual ? ` · ${plural(manual, "manual item")}` : ""}`;
   const text = [`Process Runner file for ${names.join(", ")}`, `Date: ${orderDate()}`,
     `Lines: ${lines.length} (${[cs ? cs + " cs" : "", bt ? bt + " btl" : ""].filter(Boolean).join(" + ")})`,
-    manual ? `Manual items (not on form): ${manual}. They are at the bottom of the file with the material number blank.` : "Manual items (not on form): 0"].join("\n");
+    manual ? `Manual items (not on form): ${manual}. They are at the bottom of the file; any without an item number have the material number blank.` : "Manual items (not on form): 0"].join("\n");
   return { title, text };
 }
 async function sendOrderFile() {
@@ -921,7 +925,7 @@ function openAdd() {
   const st = DATA.stores.find(s => s[S.nbr] === state.store);
   $("addStore").textContent = `${st[S.name]} · ${st[S.addr]}`;
   $("addDesc").value = view.mode === "browse" ? $("search").value.trim() : "";
-  $("addSize").value = ""; $("addCases").value = ""; $("addBtls").value = "";
+  $("addSize").value = ""; $("addNbr").value = ""; $("addCases").value = ""; $("addBtls").value = "";
   $("addErr").hidden = true;
   $("addSheet").hidden = false;
   $("addDesc").focus();
@@ -937,7 +941,7 @@ function submitAdd(e) {
     return;
   }
   (state.custom[state.store] || (state.custom[state.store] = []))
-    .push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), desc, size: $("addSize").value.trim(), c, b });
+    .push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), desc, size: $("addSize").value.trim(), nbr: $("addNbr").value.replace(/[^0-9A-Za-z-]/g, ""), c, b });
   save();
   closeAdd();
   if (view.mode === "review") renderReview();
