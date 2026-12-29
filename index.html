@@ -728,10 +728,10 @@ function renderReview() {
         <a class="btn" href="${esc(mail)}" data-send="email">Email order</a>
         <a class="btn" href="${esc(`sms:?&body=${bodyEnc}`)}" data-send="text">Text order</a>
         <button class="btn ghost" type="button" data-act="copy">Copy order</button>
-        <button class="btn ghost" type="button" data-act="file">Order file</button>
+        <button class="btn ghost" type="button" data-act="file">Process Runner file</button>
         <p class="sentnote" id="sentNote" hidden><span>Saved to Past orders on this device. Once it is sent, clear the pad for the next one.</span>
           <button class="btn small" type="button" data-act="new">Start a new order</button></p>
-        <p class="hint">Email and Text open a draft with the order already filled in. Add who it goes to, then send. Order file is a spreadsheet of the same order for the rep to import.${mail.length > 1900 ? " This order is long and some apps cut long drafts, so check it or use Copy and paste it in." : ""}</p>
+        <p class="hint">Email and Text open a draft with the order already filled in. Add who it goes to, then send. Process Runner file is the same order laid out for the rep to upload.${Object.keys(state.custom).length ? " Typed-in items have no material number, so they are left out of the file." : ""}${mail.length > 1900 ? " This order is long and some apps cut long drafts, so check it or use Copy and paste it in." : ""}</p>
       </footer>
     </article>`;
   }
@@ -838,16 +838,30 @@ function reorder(id) {
   setMode("browse");
 }
 
-/* ---------- order file ---------- */
+/* ---------- Process Runner file ---------- */
+// The Process Runner file: one row per unit ordered, in the column order the rep's upload template expects.
+const PR_HEADERS = ["Sales Document Type ZBTO OR ZFDT", "Sold-to Party", "Ship-to Party", "Requested Delivery Date Optional",
+  "Customer Reference (Optional)", "Pricing Date (Optional)", "Material Number", "Cumulative order quantity in sales units",
+  "Sales Unit", "item description", "sales order #"];
+// Requested delivery defaults to the next business day (weekends skipped; holidays are not known here).
+function nextBusinessDay() {
+  const d = new Date();
+  do { d.setDate(d.getDate() + 1); } while (d.getDay() === 0 || d.getDay() === 6);
+  return `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}/${d.getFullYear()}`;
+}
+// An item ordered in both cases and bottles becomes two rows. Document type is always ZBTO;
+// customer reference, pricing date and sales order # are left blank for the rep.
+function prRows(customer, nbr, desc, q) {
+  const delivery = nextBusinessDay();
+  return [["CS", q.c], ["BTL", q.b]].filter(([, n]) => n > 0)
+    .map(([unit, n]) => ["ZBTO", customer, customer, delivery, "", "", nbr, n, unit, String(desc).toUpperCase(), ""]);
+}
 function orderCsv() {
   const cell = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
-  const rows = [["Date", "Store", "Cust #", "Division", "Item #", "Item", "Size", "Pack", "CS", "BTL", "Notes"]];
-  const date = new Date().toLocaleDateString("en-US"), notes = state.notes.trim();
+  const rows = [PR_HEADERS];
   for (const s of groupByStore().values()) {
     for (const l of s.lines) {
-      rows.push(l.custom
-        ? [date, s.store[S.name], s.store[S.nbr], "NOT ON FORM", "", l.custom.desc, l.custom.size || "", "", l.q.c, l.q.b, notes]
-        : [date, s.store[S.name], s.store[S.nbr], l.division, l.item[I.nbr], l.item[I.desc], l.item[I.size], l.item[I.bpc], l.q.c, l.q.b, notes]);
+      if (!l.custom) rows.push(...prRows(s.store[S.nbr], l.item[I.nbr], l.item[I.desc], l.q)); // typed-in items have no material number
     }
   }
   return "\ufeff" + rows.map(r => r.map(cell).join(",")).join("\r\n");
@@ -855,7 +869,7 @@ function orderCsv() {
 // On a phone this opens the share sheet with the file attached; elsewhere it downloads.
 async function sendOrderFile() {
   const d = new Date(), stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const file = new File([orderCsv()], `order-${stamp}.csv`, { type: "text/csv" });
+  const file = new File([orderCsv()], `process-runner-${stamp}.csv`, { type: "text/csv" });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: "Order" }); return; }
     catch (err) { if (err.name === "AbortError") return; /* otherwise fall through to a download */ }
