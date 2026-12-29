@@ -795,7 +795,7 @@ function updateSendLinks() {
   $("smsLink").href = `sms:?&body=${body}`;
   $("sendHint").textContent = "Email and Text open a draft with the order already filled in. Add who it goes to, then send. Process Runner File is the same order laid out for the rep to upload." +
     (accountNumber() ? "" : " Enter the account number above so the file carries it as the customer.") +
-    (state.custom.length ? " Typed-in items have no material number, so they are left out of the file." : "") +
+    (state.custom.length ? " Typed-in items are at the bottom of the file with the material number blank." : "") +
     (acct ? "" : " No account is entered yet, so the order will say so.") +
     (mail.length > 1900 ? " This order is long and some apps cut long drafts, so check it or use Copy and paste it in." : "");
 }
@@ -911,7 +911,7 @@ function reorder(id) {
 
 /* ---------- Process Runner file ---------- */
 // The Process Runner file: one row per unit ordered, in the column order the rep's upload template expects.
-const PR_HEADERS = ["Sales Document Type ZBTO OR ZFDT", "Sold-to Party", "Ship-to Party", "Requested Delivery Date Optional",
+const PR_HEADERS = ["Sales Document Type ZBTO OR ZFDT", "Sold-to Party", "Ship-to Party", "Requested Delivery Date (Optional)",
   "Customer Reference (Optional)", "Pricing Date (Optional)", "Material Number", "Cumulative order quantity in sales units",
   "Sales Unit", "item description", "sales order #"];
 // Requested delivery defaults to the next business day (weekends skipped; holidays are not known here).
@@ -935,9 +935,12 @@ function accountNumber() {
 function orderCsv() {
   const cell = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
   const rows = [PR_HEADERS], customer = accountNumber();
+  const typed = [];
   for (const l of orderLines()) {
-    if (!l.custom) rows.push(...prRows(customer, l.item.nbr, l.item.desc, l.q)); // typed-in items have no material number
+    if (l.custom) typed.push(...prRows(customer, "", [l.custom.desc, l.custom.size].filter(Boolean).join(" "), l.q));
+    else rows.push(...prRows(customer, l.item.nbr, l.item.desc, l.q));
   }
+  rows.push(...typed); // typed-in items go last, with the material number blank for the rep to fill in
   return "\ufeff" + rows.map(r => r.map(cell).join(",")).join("\r\n");
 }
 // On a phone this opens the share sheet with the file attached; elsewhere it downloads.

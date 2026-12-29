@@ -731,7 +731,7 @@ function renderReview() {
         <button class="btn ghost" type="button" data-act="file">Process Runner file</button>
         <p class="sentnote" id="sentNote" hidden><span>Saved to Past orders on this device. Once it is sent, clear the pad for the next one.</span>
           <button class="btn small" type="button" data-act="new">Start a new order</button></p>
-        <p class="hint">Email and Text open a draft with the order already filled in. Add who it goes to, then send. Process Runner file is the same order laid out for the rep to upload.${Object.keys(state.custom).length ? " Typed-in items have no material number, so they are left out of the file." : ""}${mail.length > 1900 ? " This order is long and some apps cut long drafts, so check it or use Copy and paste it in." : ""}</p>
+        <p class="hint">Email and Text open a draft with the order already filled in. Add who it goes to, then send. Process Runner file is the same order laid out for the rep to upload.${Object.keys(state.custom).length ? " Typed-in items are at the bottom of the file with the material number blank." : ""}${mail.length > 1900 ? " This order is long and some apps cut long drafts, so check it or use Copy and paste it in." : ""}</p>
       </footer>
     </article>`;
   }
@@ -840,7 +840,7 @@ function reorder(id) {
 
 /* ---------- Process Runner file ---------- */
 // The Process Runner file: one row per unit ordered, in the column order the rep's upload template expects.
-const PR_HEADERS = ["Sales Document Type ZBTO OR ZFDT", "Sold-to Party", "Ship-to Party", "Requested Delivery Date Optional",
+const PR_HEADERS = ["Sales Document Type ZBTO OR ZFDT", "Sold-to Party", "Ship-to Party", "Requested Delivery Date (Optional)",
   "Customer Reference (Optional)", "Pricing Date (Optional)", "Material Number", "Cumulative order quantity in sales units",
   "Sales Unit", "item description", "sales order #"];
 // Requested delivery defaults to the next business day (weekends skipped; holidays are not known here).
@@ -859,11 +859,14 @@ function prRows(customer, nbr, desc, q) {
 function orderCsv() {
   const cell = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
   const rows = [PR_HEADERS];
+  const typed = [];
   for (const s of groupByStore().values()) {
     for (const l of s.lines) {
-      if (!l.custom) rows.push(...prRows(s.store[S.nbr], l.item[I.nbr], l.item[I.desc], l.q)); // typed-in items have no material number
+      if (l.custom) typed.push(...prRows(s.store[S.nbr], "", [l.custom.desc, l.custom.size].filter(Boolean).join(" "), l.q));
+      else rows.push(...prRows(s.store[S.nbr], l.item[I.nbr], l.item[I.desc], l.q));
     }
   }
+  rows.push(...typed); // typed-in items go last, with the material number blank for the rep to fill in
   return "\ufeff" + rows.map(r => r.map(cell).join(",")).join("\r\n");
 }
 // On a phone this opens the share sheet with the file attached; elsewhere it downloads.
